@@ -41,7 +41,9 @@ test('mixed originals produce a stable workspace, ordered Word media, bounded pr
     assert.equal(await resolveDocumentJobId(old, directory, jobKey), legacyId);
     const workspace = path.join(directory, 'jobs', digest);
     await fs.mkdir(workspace, { recursive: true });
-    await prepareWorkspace({ workspace, documents, resources, directory });
+    const stages = [];
+    await prepareWorkspace({ workspace, documents, resources, directory, progress: event => stages.push(event.stage), elapsed: () => 0 });
+    assert.ok(stages.includes('triage-ready'));
     const manifest = JSON.parse(await fs.readFile(path.join(workspace, 'work/manifest.json'), 'utf8'));
     assert.deepEqual(manifest.documents.map(doc => doc.doc_id), ['bid-1', 'rfp-1', 'rfp-2']);
     const [bid] = manifest.documents;

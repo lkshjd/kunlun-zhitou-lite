@@ -58,8 +58,10 @@ app.whenReady().then(async () => {
     await wait(`${field}?.value === ${JSON.stringify(text)}`);
   }
 
-  await wait(`document.title === '昆仑智投·极速版' && !!window.yibiao?.technical?.read && !!document.querySelector('#root .app-shell')`);
+  await wait(`document.title.includes('昆仑智投本地版') && !!document.querySelector('#bidTable') && !!window.yibiao?.technical?.read && !!document.querySelector('#root .app-shell')`);
   assert.ok(window.webContents.getURL().endsWith('/dist/index.html'));
+  await run("desktopDesk.open('原件审核')");
+  await wait("!!document.querySelector('.native-root:not([hidden]) nav')");
   assert.deepEqual(await run(`[...document.querySelectorAll('${nav} button')].map(b => b.textContent.trim())`),
     ['商务标装配', '技术标编制', '资信与方案库', '常驻台账', '标书审核', '历史项目', '模型设置']);
   await wait(`document.querySelector('${nav} [aria-current=page]')?.textContent === '标书审核'
@@ -158,12 +160,12 @@ app.whenReady().then(async () => {
   await wait(`innerWidth<1220 && !document.querySelector('.technical-assistant').getClientRects().length`);
   assert.ok(await run(`${width} >= 740`));
   await capture('studio-compact');
-  await run(`${pane('编写助手')}.click()`);
+  await run(`${pane('智能协作者')}.click()`);
   await wait(`document.querySelector('.technical-assistant').clientWidth >= 280 && !document.querySelector('.technical-outline').clientWidth`);
   await fill('.technical-assistant textarea', '复核质量指标');
   await run(`${pane('章节目录')}.click()`);
   await wait(`!document.querySelector('.technical-assistant').clientWidth`);
-  await run(`${pane('编写助手')}.click()`);
+  await run(`${pane('智能协作者')}.click()`);
   await wait(`document.querySelector('.technical-assistant textarea').value === '复核质量指标' && document.querySelector('.technical-assistant').clientWidth`);
   assert.ok(await run(`window.smokeEditor === document.querySelector('.word-editor')`));
   window.setContentSize(w,h);
@@ -200,7 +202,7 @@ app.whenReady().then(async () => {
     return Response.json({models:['alias','flux-demo','qwen-vl', ...Array.from({length:300},(_,i)=>`base-${i}`)]});
   };
   await click(nav, '模型设置');
-  for (const [i, title, first] of [[1,'主','alias'],[2,'生图','flux-demo']]) {
+  for (const [i, title, first] of [[1,'主','alias'],[3,'生图','flux-demo']]) {
     const scope = `.model-settings fieldset:nth-of-type(${i})`;
     await wait(`!!document.querySelector('${scope} input')`);
     await run(`(() => { const s=document.querySelector('${scope} select'); s.value='custom'; s.dispatchEvent(new Event('change',{bubbles:true})); })()`);
@@ -208,14 +210,14 @@ app.whenReady().then(async () => {
     await fill(`input[aria-label="${title}模型 API 密钥"]`, 'fixture-key');
     await click(scope,'获取模型');
     await wait(`document.querySelector('${scope} [role=option]')?.textContent === '${first}'`);
-    if (i===2) await capture('model-picker-smoke');
+    if (i===3) await capture('model-picker-smoke');
     await fill(`input[aria-label="${title}模型名称"]`, 'ALIAS');
     await wait(`document.querySelectorAll('${scope} [role=option]').length === 1`);
     await run(`document.querySelector('${scope} [role=option]').click()`);
     await wait(`document.querySelector('${scope} [role=combobox]').value === 'alias'`);
   }
   assert.equal(await run(`!!document.querySelector('.model-key-warning')`),false);
-  assert.equal(await run("document.querySelectorAll('.model-settings fieldset').length"), 2);
+  assert.equal(await run("document.querySelectorAll('.model-settings fieldset').length"), 4);
   await click('.model-test', '测试生图模型');
   await wait(`document.querySelector('.model-test span')?.textContent === '已通过测试'`);
   assert.equal(imageRequests, 1);

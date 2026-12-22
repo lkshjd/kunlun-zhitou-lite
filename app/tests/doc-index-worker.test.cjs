@@ -139,13 +139,24 @@ test('doc-index worker terminates on dispose and rejects pending and queued read
   await until(() => !isRunning(pid));
 });
 
-test('doc-index worker recovers for queued reads after a request times out', async t => {
-  const { api } = fixture(t, { timeoutMs: 1500 });
+test('doc-index worker recovers for queued reads after a request times out', { timeout: 30000 }, async t => {
+  // Exercise the real worker, but keep Windows Python cold starts out of the request clock.
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { api, dir } = fixture(t, { timeoutMs: 1500 });
   const before = await api.search({ keyword: '合同' });
+  const marker = path.join(dir, 'running');
   const timedOut = assert.rejects(api.search({ keyword: 'slow' }), /超时/);
   const queued = api.search({ keyword: '财务' });
+  await until(() => fs.existsSync(marker) && fs.statSync(marker).size > 0);
+  assert.equal(Number(fs.readFileSync(marker, 'utf8')), before.pid);
+  t.mock.timers.tick(1499);
+  assert.equal(await Promise.race([timedOut.then(() => 'expired'), delay(10, 'pending')]), 'pending');
+  t.mock.timers.tick(1);
   await timedOut;
-  assert.notEqual((await queued).pid, before.pid);
+  const recovered = await queued;
+  assert.notEqual(recovered.pid, before.pid);
+  assert.equal(recovered.keyword, '财务');
+  await until(() => !isRunning(before.pid));
 });
 
 test('aborting an active index read terminates Python and skips reads queued for the same run', async t => {

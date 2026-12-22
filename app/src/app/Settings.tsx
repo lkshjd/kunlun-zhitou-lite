@@ -268,7 +268,7 @@ export function Settings() {
     return () => { active = false; };
   }, []);
 
-  if (!config) return <section className="model-settings"><h1>模型设置</h1>
+  if (!config) return <section className="model-settings"><h1>系统设置</h1>
     <p role={error ? 'alert' : 'status'}>{error || '正在读取设置…'}</p></section>;
 
   const { image_model: image, enterprise_kb: kb, max_concurrency: maxConcurrency, text_model_provider: textProvider,
@@ -351,7 +351,7 @@ export function Settings() {
   }
 
   return <section className="model-settings">
-    <h1>模型设置</h1>
+    <h1>系统设置</h1>
     <p>保存设置不会上传项目文件。运行任务时，相关内容会发送到下列服务，请仅使用获准接收这些材料的地址。</p>
     <p>同一服务地址可共用密钥。密钥以明文保存在本机配置文件中，修改地址会清空对应密钥。</p>
     <form onSubmit={event => { event.preventDefault(); void save(config); }}>
@@ -419,8 +419,8 @@ export function Settings() {
         </div>
       </fieldset>
       <fieldset disabled={!!busy}>
-        <div className="model-heading"><h2>企业知识库</h2></div>
-        <p>自动模式优先连接企业库；远端不可用时，用本机只读索引检索。测试使用已保存的配置。</p>
+        <div className="model-heading"><h2>原件索引</h2></div>
+        <p>此处配置编标所用的原件索引。顶部「企业知识库」使用独立的本机资料服务。测试使用已保存的配置。</p>
         <div className="model-fields">
         <label>连接模式<select value={kb.mode} onChange={event => editKb({ mode: event.target.value as EnterpriseKbConfig['mode'] })}>
           <option value="auto">自动：优先企业库，断连兜底本地</option>

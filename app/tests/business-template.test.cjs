@@ -10,7 +10,8 @@ const { resolvePythonRuntime, pythonEnvironment, pythonScriptArgs, isolatedPathS
 const { python, sitePackages } = resolvePythonRuntime();
 
 const dir = path.resolve(__dirname, '../../docs/11-其它材料(1)');
-const names = fs.readdirSync(dir).filter(n => /^\d\d-.*\.docx$/i.test(n)).sort();
+const hasVolumes = fs.existsSync(dir);
+const names = (hasVolumes ? fs.readdirSync(dir) : []).filter(n => /^\d\d-.*\.docx$/i.test(n)).sort();
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 const page = { data: png, source_doc_id: 7, source_page: 2 };
 
@@ -54,7 +55,7 @@ const tables = {
   equipment: [{ 名称及编号: '测量仪器A', 数量: '3' }], deviation: [{ 偏差描述: '无偏差' }], litigation: [{ 案由: '样本案由' }],
 };
 
-test('11 真实分册经 JS → python-docx 分析装配并重新打开，保留版式、原文件及跨册唯一槽位', async t => {
+test('11 真实分册经 JS → python-docx 分析装配并重新打开，保留版式、原文件及跨册唯一槽位', { skip: !hasVolumes && 'local business templates not installed' }, async t => {
   assert.equal(names.length, 11);
   const ids = new Set();
   for (const name of names) await t.test(name, async () => {
@@ -134,7 +135,7 @@ test('11 真实分册经 JS → python-docx 分析装配并重新打开，保留
   });
 });
 
-test('缺值或无有效来源页的图片不写入，不把签章提示当作已签署', async () => {
+test('缺值或无有效来源页的图片不写入，不把签章提示当作已签署', { skip: !hasVolumes && 'local business templates not installed' }, async () => {
   const name = names[2];
   const input = fs.readFileSync(path.join(dir, name));
   const slots = await analyze(input, name);
@@ -147,7 +148,7 @@ test('缺值或无有效来源页的图片不写入，不把签章提示当作�
   assert.deepEqual(inspect(result.buffer), inspect(input));
 });
 
-test('普通插图槽按组和连续证照生成导航标题，装配后再应用格式规则', async () => {
+test('普通插图槽按组和连续证照生成导航标题，装配后再应用格式规则', { skip: !hasVolumes && 'local business templates not installed' }, async () => {
   const name = names.find(item => item.startsWith('07-'));
   const template = fs.readFileSync(path.join(dir, name));
   const slots = await analyze(template, name);
@@ -363,7 +364,7 @@ with tempfile.TemporaryDirectory() as root:
     path.resolve(__dirname,'../electron/services/business')], {env:pythonEnvironment(sitePackages)});
 });
 
-test('真实资格审查分册和合并成品嵌入高清 JPEG，小图不放大', async t => {
+test('真实资格审查分册和合并成品嵌入高清 JPEG，小图不放大', { skip: !hasVolumes && 'local business templates not installed' }, async t => {
   const name = names.find(item => item.startsWith('07-'));
   const template = fs.readFileSync(path.join(dir, name));
   const slots = await analyze(template, name);

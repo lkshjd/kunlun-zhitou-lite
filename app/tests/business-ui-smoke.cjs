@@ -10,7 +10,11 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kunlun-business-ui-'));
 app.setPath('userData', profile);
 app.disableHardwareAcceleration();
 
-const project = { id: 'project-1', name: '示例项目' };
+const project = { id: 'project-1', updatedAt:new Date().toISOString(), name: '示例项目' };
+ipcMain.handle('studio:runningStatus', () => ({business:[], technical:[]}));
+ipcMain.handle('doc-index:health', () => ({available:false}));
+ipcMain.handle('config:load', () => ({}));
+ipcMain.handle('registry:load', () => ({tables:{people:[],performance:[]}}));
 ipcMain.handle('project:list', () => [project]);
 ipcMain.handle('project:get-active', () => project.id);
 ipcMain.handle('review:listRules', () => []);
@@ -42,6 +46,7 @@ const fixture = {
   },
 };
 ipcMain.handle('studio:load', () => fixture);
+ipcMain.handle('business:loadFieldTemplates', () => ({ revision: 0, items: [] }));
 const finish = Promise.withResolvers();
 const received = [];
 ipcMain.handle('business:run', () => finish.promise);
@@ -64,7 +69,9 @@ async function run() {
   try {
     const evaluate = script => win.webContents.executeJavaScript(script);
     await win.loadFile(path.join(dist, 'index.html'));
-    await until(evaluate, "!!document.querySelector('nav button[data-section=business]')");
+    await until(evaluate, "!!document.querySelector('#bidTable')");
+    await evaluate("desktopDesk.open('原件审核')");
+    await until(evaluate, "!!document.querySelector('.native-root:not([hidden]) nav button[data-section=business]')");
     await evaluate("document.querySelector('nav button[data-section=business]').click()");
     await until(evaluate, "!!document.querySelector('.biz-retry option[value=evidence]')");
 

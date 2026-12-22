@@ -1,8 +1,27 @@
 # 123
 
-本仓库提供 [React 前端](app/src/)、[Electron 主进程与后端服务](app/electron/)、[文档处理工具](app/review-harness/) 和 [运行时 Python 脚本](runtime/resources/)。企业知识库默认连接本机 127.0.0.1 的 8300 端口，可在设置中修改。
+双击 [启动昆仑智投.cmd](启动昆仑智投.cmd)，也可在 app 目录运行 `npm run dev`。桌面窗口标题包含“昆仑智投本地版”。项目和招文通过原来的 Electron 接口读写，编标装配、原件审核、系统设置和台账继续使用 [原项目后端](app/electron/)。[React 工作台](app/src/workbench/)负责页面挂载和数据访问，使用根据原型移植的[本地交互组件](app/public/desk/)。这些组件由本地构建提供，不从原型服务加载页面或脚本。单独运行 `npm run dev:web` 只用于查看页面，浏览器没有桌面接口。
 
-完整桌面功能还需要单独准备便携版运行时、模型和第三方工具。仓库不含业务数据、用户配置或安装包。上游来源见 [项目说明](app/README.md) 和 [前端许可](app/LICENSE.frontend)。
+## 本地编审工作台
+
+- 桌面启动器在 127.0.0.1 的 5174 端口提供前端。保持这个端口能让本机编辑器持续访问相同的 IndexedDB 数据库。打开时请看窗口标题中的“编审工作台”。
+- 商务标可从候选稿、分步编写或手动新建进入正文。通过页面顶部项目选择器的“本地工具”可打开原生装配、技术章节、原件审核、常驻台账及任务控制台。在正文页也可双击标题进入原生编辑器。系统设置的“高级设置”提供原有配置选项。
+- 在 app 目录运行 `npm run smoke:desk` 可用临时 Electron 用户目录测试本地构建。此测试需要企业知识库已启动，只读取资料列表，不添加企业资料。
+- 项目和招标依据使用原 Electron 数据存储。技术标正文同步到原项目章节接口，仅在该项目没有其他技术稿或当前版本与最近同步一致时写入。编辑器专属的富文本、补件、历史版本和项目附加字段在本机 IndexedDB 中，清除浏览数据可能导致丢失。请将重要成果另行导出。
+- 关闭模型时，前端在独立 Worker 中运行从原型移植的纯文本规则，按分册列出风险、证据和评分覆盖预估。实际模型复核使用原项目接口。原件审核和规则管理可在“Windows 版模型复核项目”中进入。前端生成的整卷 PDF 以页面图像保留编辑器布局，正文 Word 支持继续编辑。两种导出分页可能不同。
+- 正文、目录、整卷预览和送审共用前端分页结果。支持长段跨页、手动分页、跨页表头和商务标章节另起页。送审时仅对可读文字做本地核查，扫描证明请查看原页。
+- 上传区用本地模型读取 PNG、JPEG 等图片，PPTX 读取幻灯片文字。离线 OCR 依赖 `runtime/resources/ocr-models` 的中英文模型。启动或构建前端时会自动准备静态资源。
+- 协作页支持本机成员管理、章节分工、评论和合稿，数据保存在当前电脑，不能跨电脑邀请或同步。样卷编辑支持在 PDF 原页上修改可识别文字，扫描件和复杂表格需人工检查。
+- 本地版本未接入原型专项审查引擎及自动证明核验。候选稿和材料清单须人工复核。原件服务与企业资料库分别配置。
+
+## 企业知识库和原型对照
+
+- 桌面启动器会尝试在本机 8766 端口启动原型自带的资料服务，也可用 `npm run kb` 单独启动。首次运行需要 `docs/昆仑智投原型_20261222.zip`。原包不含来源数据，启动器会初始化空库。故障不影响本地项目编制。
+- [前端代理](app/vite.config.ts)只允许查询、添加、详情、解析原件和下载原件五类企业知识库请求。资料和原件保存在 `runtime/workbench`，请整体备份。原包的服务还包含其他接口，桌面工作台不调用这些接口。请勿使用 8766 网页处理项目。
+- 原项目用于编标取证的原件索引是独立服务，原有 8300 接口不能指向 8766。企业资料使用 SQLite 全文检索，桌面端用本地 BGE 模型对候选资料排序。未匹配关键词时最多显示三条语义候选。原件 OCR 沿用各自的识别流程。
+- 压缩包原版对照服务运行在 [127.0.0.1:8767](http://127.0.0.1:8767/)，使用 `runtime/prototype-comparison`，不与桌面版共享业务数据。
+
+完整桌面功能还需要本机运行时、模型和第三方工具。仓库不含业务数据、用户配置或安装包。上游来源见 [项目说明](app/README.md) 和 [前端许可](app/LICENSE.frontend)。
 
 ## 开发和验证
 
@@ -12,7 +31,8 @@
 Set-Location app
 $env:ELECTRON_RUN_AS_NODE = $null
 npm ci --ignore-scripts
-python -m pip install -r requirements-studio.txt
+python -m venv .cache/venv
+.\.cache\venv\Scripts\python.exe -m pip install -r requirements-studio.txt numpy PyMuPDF pdfplumber openpyxl rapidocr-onnxruntime
 node scripts/install-electron.mjs
 npm run build:web
 npm run dev
@@ -24,10 +44,14 @@ npm run dev
 | --- | --- |
 | `npm run check` | 检查主进程语法和依赖 |
 | `npm run typecheck` / `npm run check:ipc-web` | 检查类型和渲染进程的 IPC 契约 |
-| `npm test` | 运行 Node 和 Python 回归测试 |
+| `npm test` | 运行 Node 和 Python 回归测试。Windows 目录联接测试需要 Python 3.12+，请将测试环境的 Scripts 放到 PATH 首位并将 YIBIAO_PYTHON 指向其中的 python.exe |
+| `npm run smoke:desk` | 构建后在独立桌面配置中检查工作台、编标分页、送审、协作和设置 |
+| `npm run perf:desk` | 在 60 帧离屏窗口测量页面切换、按钮反馈和 90、900、3000 段文档分页耗时 |
 | `npm run smoke` / `npm run smoke:web` | 运行主进程及界面冒烟测试。先执行 `npm run build:web` |
 | `npm run build:web` | 构建 Vite 前端 |
 | `npm run pack` / `npm run dist` | 前端构建完成后，生成 Windows 解包目录或 NSIS 安装包。输出在 `app/release/` |
+
+未安装 `docs/11-其它材料(1)` 时跳过真实分册测试。原件图片预览测试还需要独立的 docidx、media 和有效的 `DOC_INDEX_PHOTO_ID`。跳过的测试不计为通过。
 
 `npm run dev` 运行本次源码构建。`runtime/昆仑智投.exe` 为独立便携版，不会随源码构建自动更新。
 

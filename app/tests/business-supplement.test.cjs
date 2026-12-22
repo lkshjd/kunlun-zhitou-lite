@@ -10,6 +10,8 @@ const {resolvePythonRuntime, pythonEnvironment, pythonScriptArgs, isolatedPathSe
   require('../electron/services/business/pythonBridge.cjs');
 
 test('本项目补件优先核验，图片和多页 PDF 经真实渲染审计装入带导航的分册，变化后重选', async t => {
+  const templates = path.resolve(__dirname, '../../docs/11-其它材料(1)');
+  if (!fs.existsSync(templates)) return t.skip('local business templates not installed');
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bid-supplement-')));
   t.after(() => fs.rmSync(root, {recursive:true, force:true}));
   const {python, sitePackages} = resolvePythonRuntime();
@@ -36,7 +38,6 @@ with fitz.open() as doc:
                 page.draw_line((60,y),(340,y))
             page.insert_text((70,130),'Name')
     doc.save('补件/回单.pdf')`);
-  const templates = path.resolve(__dirname, '../../docs/11-其它材料(1)');
   const name = fs.readdirSync(templates).find(n => /^07-.*\.docx$/u.test(n));
   const file = path.join(root, name);
   const original = fs.readFileSync(path.join(directory,pdf));

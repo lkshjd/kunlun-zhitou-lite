@@ -31,6 +31,12 @@ function handle(channel, fn) {
 let tenderImports = 0;
 const dropPaths = ['拖入的澄清.pdf', '拖入的规范.docx'].map(name => path.join(profile, name));
 for (const file of dropPaths) fs.writeFileSync(file, 'drag and drop fixture');
+ipcMain.handle('studio:runningStatus', () => ({business:[], technical:[]}));
+ipcMain.handle('doc-index:health', () => ({available:false}));
+ipcMain.handle('config:load', () => ({}));
+ipcMain.handle('project:list', () => []);
+ipcMain.handle('project:get-active', () => null);
+ipcMain.handle('registry:list', () => []);
 handle('review:listRules', () => []);
 handle('file:import-document', (_, id, role, agent, multiple, paths) => {
   if (paths) {
@@ -135,8 +141,10 @@ app.whenReady().then(async()=>{
   win.webContents.on('preload-error',(_event,preload,error)=>rendererErrors.push(preload+': '+error.message));
   win.webContents.on('render-process-gone',(_event,details)=>rendererErrors.push(JSON.stringify(details)));
   await win.loadFile(path.join(root,'dist','index.html'));
-  await until(win,"document.title === '昆仑智投·极速版' && !!document.querySelector('nav') && !!window.yibiao");
-  await win.webContents.executeJavaScript("[...document.querySelectorAll('nav button')].find(b=>b.textContent==='标书审核').click()");
+  await until(win,"document.title.includes('昆仑智投本地版') && !!document.querySelector('#bidTable') && !!window.yibiao");
+  await win.webContents.executeJavaScript("desktopDesk.open('原件审核')");
+  await until(win,"!!document.querySelector('.native-root:not([hidden]) nav')");
+  await win.webContents.executeJavaScript("[...document.querySelectorAll('.native-root nav button')].find(b=>b.textContent==='标书审核').click()");
   await until(win,"!!document.querySelector('.review-workspace')");
   await win.webContents.executeJavaScript("document.querySelector('button[aria-label=\"上传投标文件\"]').click()");
   await until(win,"document.querySelector('button[aria-label=\"预览投标文件\"]') && document.querySelector('.review-preview img')");

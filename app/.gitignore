@@ -19,3 +19,6 @@ __pycache__/
 # OS metadata
 .DS_Store
 Thumbs.db
+
+# Generated offline browser OCR assets
+/public/desk-ocr/

@@ -1,0 +1,23 @@
+html:has(#workspace),body:has(#workspace){scrollbar-width:auto;scrollbar-color:auto}
+body {overflow:auto!important}
+body:has(#localTeam){overflow:hidden!important}
+#localTeam{position:fixed;inset:0;border:none;width:100vw;height:100dvh;z-index:2000;background:#f4f7fc}
+/* Keep a measurable print stack when switching from editing to page preview. */
+#stepContent.inLayout>.desk[inert]{position:absolute;top:0;left:-200vw;width:100%;pointer-events:none}
+#root {height:auto;min-height:100%}
+body.writing,body:has(.native-root:not([hidden])) {overflow:hidden!important}
+body #root select {appearance:auto}
+body #root .native-root select {appearance:none}
+.native-root[hidden]{display:none!important}
+.native-root {position:fixed;inset:0;z-index:1200;background:var(--yb-surface,#fff);overflow:auto}
+.native-root .app-shell{height:calc(100dvh - 48px);min-width:0;min-height:560px}
+.native-toolbar{height:48px;display:flex;align-items:center;gap:16px;padding:0 18px;background:white;border-bottom:1px solid #e4e7ec;color:#242933}
+.native-toolbar strong{flex:1}
+.native-toolbar button{border:0;border-radius:7px;color:#0066cc;background:#f0f6ff;padding:7px 12px;cursor:pointer}
+.native-toolbar button:hover{background:#e3efff}
+
+#workspace button:enabled:active, #dialog button:enabled:active {
+  filter:brightness(.92);
+  transition-duration:0s;
+}
+#workspace button[aria-busy=true] {cursor:progress;opacity:.7}

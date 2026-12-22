@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Workbench, nativePages, routePage } from './workbench/Workbench';
 import { ActivityLogIcon, ArchiveIcon, BackpackIcon, FileTextIcon, GearIcon, IdCardIcon, Pencil2Icon, ReaderIcon, TableIcon } from '@radix-ui/react-icons';
+import logo from '../assets/icon_256.png';
 import Library from './features/library/Library';
 import RegistryPage from './features/registry/RegistryPage';
-import logo from '../assets/icon_256.png';
 import Studio from './features/studio/Studio';
 import History from './features/studio/History';
 import NativeReview, { type ReviewTaskStatus } from './features/native-review/NativeReview';
@@ -46,7 +47,14 @@ function reconcileProgress(
 }
 
 export default function App() {
-  const [section, setSection] = useState<typeof sections[number][0]>('review');
+  const [page, navigate] = useState(routePage);
+  const [desktopReady, setDesktopReady] = useState(false);
+  useEffect(() => {
+    const ready = () => setDesktopReady(true);
+    window.addEventListener('kunlun:ready', ready);
+    return () => window.removeEventListener('kunlun:ready', ready);
+  }, []);
+  const section = nativePages[page];
   const [mounted, setMounted] = useState({ business: false, technical: false });
   const [business, setBusiness] = useState(idleActivity);
   const [technical, setTechnical] = useState(idleActivity);
@@ -92,7 +100,7 @@ export default function App() {
 
   useEffect(() => {
     const studio = window.yibiao?.bidStudio;
-    if (!studio?.runningStatus) return;
+    if (!desktopReady || !studio?.runningStatus) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
@@ -105,7 +113,7 @@ export default function App() {
     }
     void refresh();
     return () => { live = false; clearTimeout(timer); };
-  }, []);
+  }, [desktopReady]);
 
   useEffect(() => {
     const unsubBusiness = window.yibiao?.business?.onProgress?.(state => {
@@ -161,7 +169,7 @@ export default function App() {
 
   const inspectProject = useCallback((mode: StudioMode, projectId: string) => {
     setMounted(prev => prev[mode] ? prev : { ...prev, [mode]: true });
-    setSection(mode);
+    navigate(mode === 'business' ? '商务标' : '技术方案');
     setFocusTarget(prev => ({ mode, projectId, seq: (prev?.seq ?? 0) + 1 }));
     setConsoleOpen(false);
   }, []);
@@ -174,7 +182,7 @@ export default function App() {
   }, []);
 
   const inspectReview = useCallback(() => {
-    setSection('review');
+    navigate('原件审核');
     setConsoleOpen(false);
   }, []);
 
@@ -184,9 +192,13 @@ export default function App() {
     catch { setProfileError(true); }
   }
 
-  return <div className="app-shell">
+  return <>
+    <Workbench page={page} navigate={navigate} projects={projects} refresh={refreshProjects}
+      open={inspectProject} consoleOpen={() => setConsoleOpen(true)} profile={openProfile}
+      running={running} dirty={{business: business.dirty, technical: technical.dirty}} total={totalRunning}>
+    <div className="app-shell">
     <header className="app-header">
-      <div className="app-brand"><img width="32" height="32" src={logo} alt="" /><strong>昆仑智投</strong><small>极速版</small></div>
+      <div className="app-brand"><img width="32" height="32" src={logo} alt="" /><strong>昆仑智投</strong><small>本地工具</small></div>
       <nav aria-label="主导航" className="app-tabs">
         {sections.map(([id, label, Icon]) => {
           const count = id === 'business' || id === 'technical' ? running[id].length :
@@ -196,7 +208,8 @@ export default function App() {
           return <button key={id} type="button" data-section={id} title={caption}
             aria-label={caption} aria-current={section === id ? 'page' : undefined} onClick={() => {
               if (id === 'business' || id === 'technical') setMounted(prev => ({ ...prev, [id]: true }));
-              setSection(id);
+              const target = Object.keys(nativePages).find(key => nativePages[key] === id);
+              if (target) navigate(target);
             }}>
             <Icon aria-hidden/><span>{caption}</span>
           </button>;
@@ -216,7 +229,7 @@ export default function App() {
     {profileError && <div role="alert">无法打开投标人资料，请重试。<button onClick={()=>setProfileError(false)}>关闭</button></div>}
     <main className="main-area" hidden={!showingReview} style={showingReview ? undefined : { display: 'none' }}>
       <section className="content-shell" data-section="review" aria-label="主内容">
-        <NativeReview onStatusChange={onReviewStatusChange} />
+        {desktopReady && <NativeReview onStatusChange={onReviewStatusChange} />}
       </section>
     </main>
     {(['business', 'technical'] as const).map(mode => mounted[mode] && (
@@ -228,9 +241,11 @@ export default function App() {
         </section>
       </main>
     ))}
-    {!showingReview && section !== 'business' && section !== 'technical' && <main className="main-area"><section className="content-shell" data-section={section} aria-label="主内容">
+    {section && !showingReview && section !== 'business' && section !== 'technical' && <main className="main-area"><section className="content-shell" data-section={section} aria-label="主内容">
       {section === 'library' ? <Library /> : section === 'registry' ? <RegistryPage /> : section === 'settings' ? <Settings /> : <History />}
     </section></main>}
+    </div>
+    </Workbench>
     <TaskConsole
       open={consoleOpen}
       onClose={() => setConsoleOpen(false)}
@@ -243,5 +258,5 @@ export default function App() {
       onCancelProject={cancelProject}
       onInspectReview={inspectReview}
     />
-  </div>;
+  </>;
 }

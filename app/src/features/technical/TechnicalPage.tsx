@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRightIcon, ChatBubbleIcon, CheckCircledIcon, DownloadIcon, FileTextIcon, ListBulletIcon, ReaderIcon, StopIcon } from '@radix-ui/react-icons';
 import type { BidException, StudioProject, StudioState } from '../../types/studio';
 import type { ExportStylePreset } from '../../types/exportStyle';
@@ -7,8 +7,10 @@ import StylePicker from '../export/StylePicker';
 import CodexSteerBar from '../../shared/ui/CodexSteerBar';
 import Outline from './Outline';
 import Assistant, { technicalDisplayText, workflowPresets, type AssistantHandle } from './Assistant';
-import WordPane, { type WordHandle } from './WordPane';
+import type { WordHandle } from './WordPane';
 import './technical.css';
+
+const WordPane = lazy(() => import('./WordPane'));
 
 type Props = {project:StudioProject; state:StudioState; update:(value:StudioState)=>void; hidden?:boolean; onStatusChange?:(status:'idle'|'running'|'dirty')=>void};
 const empty:TechnicalState = {chapters:[], clauses:[], analysis:'', documents:{}};
@@ -172,6 +174,25 @@ function TechnicalWorkspace({project,state,update,hidden,onStatusChange}:Props) 
       setProgress(''); return result;
     } finally { setSteerable(false); }
   }
+  function writeCurrentChapter() {
+    if (!chapter || chapter.mode==='manual' || working.current) return;
+    const existing=draft.current.documents[chapter.id];
+    if ((docDirty.current || existing && !existing.empty) &&
+        !window.confirm('当前章节已有正文，确认用本次编写结果替换吗？')) return;
+    act('编写本章',async()=>{
+      mutatingEditor.current=true;
+      try {
+        await persist();
+        const result=await run({action:'generate',chapter});
+        if (!result.text?.trim()) throw Error('没有生成有效正文，已保留原稿。');
+        const bytes=await api.create(chapter,result.text,draft.current.stylePreset);
+        checkStop();
+        await persist(draft.current,[{id:chapter.id,bytes,sources:result.sources}]);
+        viewChapter(chapter.id);
+        setProgress('已保存 1 章');
+      } finally { mutatingEditor.current=false; }
+    });
+  }
   function viewChapter(next:string) {
     viewing.current = next;
     originalBytes.current = undefined;
@@ -303,6 +324,9 @@ function TechnicalWorkspace({project,state,update,hidden,onStatusChange}:Props) 
       </span>
       {dirty && <button disabled={blocked} onClick={()=>{if(window.confirm('放弃所有未保存的修改？'))act('重新加载',discard)}}>放弃修改</button>}
       {(editing || dirty) && <button disabled={blocked || !dirty} onClick={()=>act('保存',()=>persist())}>保存</button>}
+      {editing && chapter && <button disabled={blocked || !bytes || chapter.mode==='manual'}
+        title={chapter.mode==='manual'?'手写章节已锁定':chapter.mode==='reference' && chapter.strength==='exact'?'按参考原文写入':'使用项目模型编写本章'}
+        onClick={writeCurrentChapter}>编写本章</button>}
       {workflow === 1 && <button disabled={blocked} onClick={()=>act('合并并快检',download)}><DownloadIcon/>导出 Word</button>}
       {nextAction}
       <div className="tech-views" role="group" aria-label="工作区布局">
@@ -318,7 +342,7 @@ function TechnicalWorkspace({project,state,update,hidden,onStatusChange}:Props) 
     </div>
     {!savedNotice && (busy || progress || error || data.stale) && <div className="tech-status" role={error?'alert':'status'}>
       {technicalDisplayText(error || progress || busy || '招文已变更，请重新解析条款')}
-      {busy && /共编|工具/.test(busy) && <button disabled={stopped.current} onClick={()=>{
+      {busy && /共编|工具|编写本章/.test(busy) && <button disabled={stopped.current} onClick={()=>{
         stopped.current=true;setSteerable(false);setProgress('正在停止…');void api.cancel(id).catch(e=>setError(String(e)));
       }}><StopIcon/>停止</button>}
     </div>}
@@ -332,8 +356,9 @@ function TechnicalWorkspace({project,state,update,hidden,onStatusChange}:Props) 
       <div className="tech-paper">
         {!editing && <TenderReader key={data.analysis} text={state.tender.text} clauses={data.clauses} nextAction={nextAction}/>}
         <div className="tech-word" hidden={!editing}>
-          {chapter && bytes ? <WordPane key={active + ':' + wordVersion} ref={editor} bytes={bytes} readOnly={blocked} onDirty={()=>{docDirty.current=true;setDirty(true);setProgress('');setIssues([])}}/>
-            : <p>{chapter?'正在打开正文…':'可在右侧直接发指令解析招文并建立目录，或在左侧手动新增章节。'}</p>}
+          {chapter && bytes ? <Suspense fallback={<p role="status">正在打开正文…</p>}>
+            <WordPane key={active + ':' + wordVersion} ref={editor} bytes={bytes} readOnly={blocked} onDirty={()=>{docDirty.current=true;setDirty(true);setProgress('');setIssues([])}}/>
+          </Suspense> : <p>{chapter?'正在打开正文…':'可在右侧直接发指令解析招文并建立目录，或在左侧手动新增章节。'}</p>}
         </div>
       </div>
       <Assistant ref={assistant} projectId={id} chapter={chapter} chapters={data.chapters} preferences={data.preferences} revision={state.revisions.tender + state.revisions.technical}

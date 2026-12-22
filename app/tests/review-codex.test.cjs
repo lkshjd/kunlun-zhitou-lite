@@ -49,7 +49,10 @@ test('only full review with findings adds a scoring turn, and recalculation reus
     await fs.mkdir(path.join(folder, 'ocr-v6'));
     const resources = path.resolve(__dirname, '../resources');
     const python = path.join(resources, 'ocr-v6/runtime-win-x64/python.exe');
-    const packages = path.join(resources, 'review-harness/site-packages');
+    const bundledPackages = path.join(resources, 'review-harness/site-packages');
+    // Source installations may put PyMuPDF in the OCR runtime's own site-packages.
+    const packages = require('node:fs').existsSync(bundledPackages) ? bundledPackages :
+      execFileSync(python, ['-X', 'utf8', '-c', 'import pathlib,pymupdf;print(pathlib.Path(pymupdf.__file__).resolve().parents[1])'], { encoding: 'utf8' }).trim();
     await fs.symlink(path.resolve(__dirname, '../node_modules'), path.join(folder, 'node_modules'), 'junction');
     await fs.symlink(path.dirname(python), path.join(folder, 'ocr-v6/runtime-win-x64'), 'junction');
     await fs.symlink(packages, path.join(folder, 'review-harness/site-packages'), 'junction');

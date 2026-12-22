@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>昆仑智投 · 项目协作</title><link rel="icon" href="./logo.svg"><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./team.css"><link rel="stylesheet" href="./paper.css"></head><body>
+<header id="top"><div class="brand"><img src="./logo.svg"><span class="desktop">昆仑智投</span></div><span class="sep desktop">/</span><b class="grow ellipsis" id="project">项目协作</b><span class="tag" id="me"></span><span id="invite"></span><button class="btn compact" onclick="leaveRoom()">返回工作台</button></header>
+<main><div id="welcome" class="box">正在进入项目…</div><div id="room" hidden>
+<div class="board"><div class="box outline"><div class="between"><h2>项目空间</h2><span id="addDoc"></span></div><div id="files"></div><hr><h3>文档目录</h3><div class="toc" id="teamTOC"></div><hr><div class="between"><h3>项目任务</h3><span id="addTask"></span></div><div id="tasks"></div></div>
+<div class="paper">
+<div class="between actions paperTitle"><h2 id="heading"></h2><small id="status"></small><div class="row"><button onclick="versions()" class="link compact">版本历史</button><span id="save"></span></div></div>
+<div id="format" class="bar"></div><div id="conflict" hidden></div>
+<textarea hidden id="body" style="display:none"></textarea>
+<div class="sheet"><div class="pageBody" aria-label="协作正文" role="textbox" aria-multiline="true" id="teamWriter" spellcheck="false"></div></div>
+<div class="between actions paperTitle"><small id="count"></small><div class="row"><button onclick="downloadText()" class="link compact">下载文本</button><button onclick="downloadWord()" class="link compact">导出 Word</button></div></div>
+</div>
+<div class="box notes"><div class="between"><h2>项目成员</h2><small id="size"></small></div><div id="members"></div><hr><h3>文档评论</h3><textarea id="comment" rows="3" placeholder="给本页添加意见，选中文字可引用"></textarea><div class="between"><button class="link compact" onclick="quoteSelection()">引用选段</button><button class="primary compact" onclick="post()">发布评论</button></div><div id="comments"></div><hr><h3>项目动态</h3><div id="recent"></div></div></div></div></main>
+<dialog id="dialog"></dialog><div role="status" id="toast"></div><script src="./paper.js"></script><script src="./team.js"></script></body></html>

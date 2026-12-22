@@ -390,6 +390,7 @@ test('Codex workspace assembles all 11 real volumes, normalizes money, compresse
   const root = await fs.realpath(fsSync.mkdtempSync(path.join(os.tmpdir(), 'kunlun-codex-docx-')));
   t.after(() => fs.rm(root, {recursive: true, force: true}));
   const dir = path.resolve(__dirname, '../../docs/11-其它材料(1)');
+  if (!fsSync.existsSync(dir)) return t.skip('local business templates not installed');
   const names = (await fs.readdir(dir)).filter(name => /^\d\d-.*\.docx$/iu.test(name)).sort();
   assert.equal(names.length, 11);
   const templates = await Promise.all(names.map(async name => ({

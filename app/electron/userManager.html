@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>用户管理 — 昆仑智投</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; background: #f3f4f6; color: #1a1f36; }
+.layout { display: flex; height: 100vh; }
+.aside {
+  width: 240px; background: #1f2937; color: #e5e7eb;
+  display: flex; flex-direction: column;
+}
+.aside-head { padding: 18px 20px; border-bottom: 1px solid #374151; }
+.aside-head .role-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+.role-admin { background: #f59e0b; color: #fff; }
+.role-sub_admin { background: #6366f1; color: #fff; }
+.role-user { background: #6b7280; color: #fff; }
+.aside-name { font-size: 14px; font-weight: 600; margin-top: 8px; }
+.aside-actions { padding: 16px 20px; }
+.btn-logout {
+  width: 100%; padding: 8px 0; border: none; border-radius: 6px;
+  background: #374151; color: #e5e7eb; font-size: 12px; cursor: pointer;
+}
+.btn-logout:hover { background: #4b5563; }
+.main { flex: 1; overflow: auto; padding: 20px 28px; }
+.page-title { font-size: 18px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
+.btn-primary {
+  padding: 8px 16px; border: none; border-radius: 6px;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-secondary {
+  padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 4px;
+  background: #fff; color: #374151; font-size: 12px; cursor: pointer;
+}
+.btn-danger {
+  padding: 6px 12px; border: 1px solid #fecaca; border-radius: 4px;
+  background: #fff; color: #b91c1c; font-size: 12px; cursor: pointer;
+}
+.table-card {
+  background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  overflow: hidden;
+}
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { background: #f9fafb; color: #4b5563; font-weight: 600; padding: 10px 14px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+td { padding: 10px 14px; border-bottom: 1px solid #f3f4f6; }
+tr:hover td { background: #f9fafb; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+.badge-disabled { background: #fef2f2; color: #b91c1c; }
+.perms { display: flex; flex-wrap: wrap; gap: 4px; }
+.perm-chip { padding: 2px 6px; border-radius: 3px; background: #eef2ff; color: #4338ca; font-size: 11px; }
+.empty { padding: 40px; text-align: center; color: #9ca3af; font-size: 13px; }
+.modal-mask {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  display: none; align-items: center; justify-content: center;
+  z-index: 100;
+}
+.modal-mask.show { display: flex; }
+.modal {
+  background: #fff; border-radius: 12px; width: 520px; max-height: 80vh; overflow: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.modal-head { padding: 16px 20px; border-bottom: 1px solid #e5e7eb; font-size: 15px; font-weight: 600; }
+.modal-body { padding: 20px; }
+.modal-foot { padding: 12px 20px; border-top: 1px solid #e5e7eb; display: flex; justify-content: flex-end; gap: 8px; }
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 12px; color: #4a5568; margin-bottom: 4px; }
+.field input, .field select {
+  width: 100%; height: 36px; padding: 0 10px;
+  border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; outline: none;
+}
+.field input:focus, .field select:focus { border-color: #667eea; box-shadow: 0 0 0 2px rgba(102,126,234,0.15); }
+.feature-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.perm-tools { display: flex; gap: 6px; margin-bottom: 8px; }
+.perm-tools .btn-secondary { padding: 4px 10px; font-size: 12px; }
+.perm-hint { margin: 0 0 10px; font-size: 12px; line-height: 1.6; color: #6b7280; }
+.feature-cell {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  border: 1px solid #e5e7eb; border-radius: 4px; font-size: 12px; cursor: pointer;
+}
+.feature-cell:hover { border-color: #667eea; }
+.feature-cell.checked { border-color: #667eea; background: #eef2ff; }
+.feature-cell input { width: auto; height: auto; }
+.alert {
+  padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 12px; display: none;
+}
+.alert.show { display: block; }
+.alert.error { background: #fef2f2; color: #b91c1c; }
+.alert.info  { background: #eff6ff; color: #1d4ed8; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="aside">
+    <div class="aside-head">
+      <div><span id="role-tag" class="role-tag role-admin">管理员</span></div>
+      <div class="aside-name" id="me-name">—</div>
+    </div>
+    <div class="aside-actions">
+      <button class="btn-logout" id="btn-logout">退出登录</button>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="page-title">
+      <span>用户管理</span>
+      <button class="btn-primary" id="btn-create">+ 新建用户</button>
+    </div>
+    <div id="alert" class="alert"></div>
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 140px;">账号</th>
+            <th style="width: 100px;">角色</th>
+            <th>已分配功能</th>
+            <th style="width: 110px;">最后登录</th>
+            <th style="width: 100px;">状态</th>
+            <th style="width: 200px;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="user-tbody"></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<!-- 新建/编辑用户对话框 -->
+<div class="modal-mask" id="modal">
+  <div class="modal">
+    <div class="modal-head" id="modal-title">新建用户</div>
+    <div class="modal-body">
+      <div id="modal-alert" class="alert"></div>
+      <div class="field">
+        <label>账号</label>
+        <input id="f-username" type="text" maxlength="20" placeholder="2-20 位" />
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input id="f-password" type="password" placeholder="至少 6 位；编辑时留空表示不修改" />
+      </div>
+      <div class="field">
+        <label>角色</label>
+        <select id="f-role">
+          <option value="user">普通用户</option>
+          <option value="sub_admin">二级管理员</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>分配功能（仅勾选允许使用的功能）</label>
+        <div class="perm-tools">
+          <button type="button" class="btn-secondary" id="btn-perm-all">全选</button>
+          <button type="button" class="btn-secondary" id="btn-perm-common">常用组合</button>
+          <button type="button" class="btn-secondary" id="btn-perm-none">清空</button>
+        </div>
+        <p class="perm-hint" id="perm-hint">
+          没勾的功能，该账号登录后看不到对应菜单，也无法通过接口调用。<br />
+          建议至少勾选「项目管理、工作区、文件操作、AI 调用」——应用主界面依赖这几项。
+        </p>
+        <div class="feature-grid" id="feature-grid"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-secondary" id="btn-cancel">取消</button>
+      <button class="btn-primary" id="btn-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const api = (window.yibiaoBridge && window.yibiaoBridge.user) ? window.yibiaoBridge : window.yibiao;
+if (!api || !api.user) {
+  document.body.innerHTML = '<div style="padding:40px;color:#1a1f36">预加载脚本未生效，无法打开用户管理</div>';
+} else {
+
+let me = null;
+let featureMatrix = [];
+let users = [];
+let editingUserId = null;
+let modalSelectedSet = new Set();
+
+const $ = (id) => document.getElementById(id);
+function showAlert(msg, kind, target) {
+  const a = target || $('alert');
+  a.className = 'alert show ' + (kind || 'error');
+  a.textContent = msg;
+  setTimeout(() => { a.className = 'alert'; }, 4500);
+}
+function fmtRole(r) {
+  return ({ admin: '管理员', sub_admin: '二级管理员', user: '普通用户' })[r] || r;
+}
+function fmtTime(s) {
+  if (!s) return '—';
+  try {
+    const d = new Date(s);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  } catch { return s; }
+}
+
+async function loadAll() {
+  me = await api.auth.getCurrentUser();
+  if (!me) { window.close(); return; }
+  $('me-name').textContent = me.username;
+  const tag = $('role-tag');
+  tag.className = 'role-tag role-' + me.role;
+  tag.textContent = fmtRole(me.role);
+
+  featureMatrix = await api.user.featureMatrix();
+  users = await api.user.list() || [];
+
+  renderTable();
+  renderFeatureGrid();
+}
+
+function renderTable() {
+  const tbody = $('user-tbody');
+  tbody.innerHTML = '';
+  if (!users.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty">暂无用户</td></tr>';
+    return;
+  }
+  for (const u of users) {
+    const tr = document.createElement('tr');
+    const canManage = me.role === 'admin' || (me.role === 'sub_admin' && u.createdBy === me.id);
+    const status = u.disabled
+      ? '<span class="badge badge-disabled">已停用</span>'
+      : '<span class="badge" style="background:#ecfdf5;color:#047857">正常</span>';
+    const permsHtml = (u.permissions || []).map((k) => {
+      const f = featureMatrix.find((x) => x.key === k);
+      return `<span class="perm-chip">${f ? f.label : k}</span>`;
+    }).join('');
+    tr.innerHTML = `
+      <td>${u.username}${u.id === me.id ? ' <span style="color:#6b7280;font-size:11px">(我)</span>' : ''}</td>
+      <td>${fmtRole(u.role)}</td>
+      <td><div class="perms">${permsHtml}</div></td>
+      <td>${fmtTime(u.lastLoginAt)}</td>
+      <td>${status}</td>
+      <td>
+        <button class="btn-secondary" data-action="edit" data-id="${u.id}" ${canManage && u.id !== me.id && u.role !== 'admin' ? '' : 'disabled'}>编辑</button>
+        <button class="btn-secondary" data-action="reset" data-id="${u.id}" ${canManage ? '' : 'disabled'}>重置密码</button>
+        <button class="btn-danger" data-action="delete" data-id="${u.id}" ${u.id === me.id || u.role === 'admin' || !canManage ? 'disabled' : ''}>删除</button>
+        <button class="btn-secondary" data-action="toggle" data-id="${u.id}" ${u.id === me.id || u.role === 'admin' || !canManage ? 'disabled' : ''}>${u.disabled ? '启用' : '停用'}</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  }
+  tbody.onclick = (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const userId = btn.dataset.id;
+    const user = users.find((u) => u.id === userId);
+    if (!user) return;
+    if (action === 'edit') openEditModal(user);
+    else if (action === 'reset') resetPassword(user);
+    else if (action === 'delete') doDelete(user);
+    else if (action === 'toggle') doToggle(user);
+  };
+}
+
+// 「常用组合」：应用主界面 + 各页面的基础依赖。
+// 早期版本默认一个都不勾，管理员很容易漏勾基础功能，导致新账号登录后
+// 每个页面都刷「无权访问 xxx」。这里给一个开箱可用的起点。
+const COMMON_FEATURES = ['project', 'workspace', 'ai', 'file', 'knowledge', 'template'];
+
+// 当前弹窗里真实渲染出来的功能 key（sub_admin 看不到 adminOnly 项）
+let renderedFeatureKeys = [];
+
+// keys 中不在弹窗里的（如 noGate 的 task）原样保留，避免保存时被静默清掉
+function setGridSelection(keys) {
+  const wanted = new Set(Array.isArray(keys) ? keys : []);
+  const kept = Array.from(wanted).filter((k) => !renderedFeatureKeys.includes(k));
+  modalSelectedSet = new Set(renderedFeatureKeys.filter((k) => wanted.has(k)).concat(kept));
+  const cells = $('feature-grid').querySelectorAll('input[type=checkbox]');
+  cells.forEach((c) => {
+    const on = modalSelectedSet.has(c.value);
+    c.checked = on;
+    c.parentElement.classList.toggle('checked', on);
+  });
+}
+
+function renderFeatureGrid() {
+  const grid = $('feature-grid');
+  grid.innerHTML = '';
+  renderedFeatureKeys = [];
+  for (const f of featureMatrix) {
+    if (f.adminOnly && me.role !== 'admin') continue; // user 管理对 sub_admin 隐藏
+    if (f.noGate) continue;                           // 无菜单对应、不作为门禁的权限点，不展示
+    renderedFeatureKeys.push(f.key);
+    const cell = document.createElement('label');
+    cell.className = 'feature-cell';
+    cell.innerHTML = `<input type="checkbox" value="${f.key}" /> <span>${f.label}</span>`;
+    cell.querySelector('input').addEventListener('change', (e) => {
+      if (e.target.checked) modalSelectedSet.add(f.key);
+      else modalSelectedSet.delete(f.key);
+      cell.classList.toggle('checked', e.target.checked);
+    });
+    grid.appendChild(cell);
+  }
+}
+
+function openCreateModal() {
+  editingUserId = null;
+  $('modal-title').textContent = '新建用户';
+  $('f-username').value = '';
+  $('f-username').disabled = false;
+  $('f-password').value = '';
+  $('f-password').placeholder = '至少 6 位';
+  $('f-role').value = 'user';
+  $('f-role').disabled = false;
+  setGridSelection(COMMON_FEATURES); // 预勾常用组合，可按需增减
+  $('modal').classList.add('show');
+}
+
+function openEditModal(user) {
+  editingUserId = user.id;
+  $('modal-title').textContent = '编辑用户 — ' + user.username;
+  $('f-username').value = user.username;
+  $('f-username').disabled = true;
+  $('f-password').value = '';
+  $('f-password').placeholder = '留空表示不修改';
+  $('f-role').value = user.role;
+  $('f-role').disabled = true; // 角色不可改（避免继承链复杂化）
+  setGridSelection(user.permissions || []);
+  $('modal').classList.add('show');
+}
+
+async function doSave() {
+  const username = $('f-username').value.trim();
+  const password = $('f-password').value;
+  const role = $('f-role').value;
+  const permissions = Array.from(modalSelectedSet);
+
+  if (!username) { showAlert('请输入账号', null, $('modal-alert')); return; }
+  if (!editingUserId && password.length < 6) { showAlert('请输入密码（至少 6 位）', null, $('modal-alert')); return; }
+  if (permissions.length === 0) { showAlert('至少分配 1 个功能', null, $('modal-alert')); return; }
+
+  $('btn-save').disabled = true;
+  try {
+    let result;
+    if (editingUserId) {
+      result = await api.user.updatePermissions({
+        userId: editingUserId, permissions,
+      });
+      // 密码单独改
+      if (password) {
+        await api.user.changePassword({ targetUserId: editingUserId, newPassword: password });
+      }
+    } else {
+      result = await api.user.create({ username, password, role, permissions });
+    }
+    if (!result || !result.success) {
+      showAlert(result && result.message ? result.message : '操作失败', null, $('modal-alert'));
+      return;
+    }
+    $('modal').classList.remove('show');
+    showAlert('保存成功', 'info');
+    await loadAll();
+  } catch (err) {
+    showAlert(err && err.message ? err.message : '请求异常', null, $('modal-alert'));
+  } finally {
+    $('btn-save').disabled = false;
+  }
+}
+
+async function resetPassword(user) {
+  const pwd = prompt('为「' + user.username + '」设置新密码（至少 6 位）：');
+  if (!pwd) return;
+  if (pwd.length < 6) { alert('密码至少 6 位'); return; }
+  const r = await api.user.changePassword({ targetUserId: user.id, newPassword: pwd });
+  if (r && r.success) showAlert('密码已重置', 'info');
+  else showAlert(r && r.message ? r.message : '重置失败');
+}
+
+async function doDelete(user) {
+  if (!confirm('确认删除用户「' + user.username + '」？若该用户创建了下属账号，将一并清理。')) return;
+  const r = await api.user.delete({ userId: user.id });
+  if (r && r.success) {
+    showAlert('已删除 ' + r.removed + ' 个账号', 'info');
+    await loadAll();
+  } else {
+    showAlert(r && r.message ? r.message : '删除失败');
+  }
+}
+
+async function doToggle(user) {
+  const r = await api.user.setDisabled({ userId: user.id, disabled: !user.disabled });
+  if (r && r.success) {
+    showAlert(user.disabled ? '已启用' : '已停用', 'info');
+    await loadAll();
+  } else {
+    showAlert(r && r.message ? r.message : '操作失败');
+  }
+}
+
+$('btn-create').onclick = openCreateModal;
+$('btn-cancel').onclick = () => $('modal').classList.remove('show');
+$('btn-save').onclick = doSave;
+$('btn-perm-all').onclick = () => setGridSelection(renderedFeatureKeys);
+$('btn-perm-common').onclick = () => setGridSelection(COMMON_FEATURES);
+$('btn-perm-none').onclick = () => setGridSelection([]);
+$('btn-logout').onclick = async () => {
+  await api.auth.logout();
+  window.close();
+};
+
+loadAll().catch((err) => {
+  showAlert(err.message || String(err));
+});
+
+}
+</script>
+</body>
+</html>

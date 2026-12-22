@@ -1,0 +1,1 @@
+require('./domPolyfills.cjs').installDomPolyfills();

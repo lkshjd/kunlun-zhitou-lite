@@ -1,0 +1,37 @@
+.word-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--yb-surface, white);
+  color: var(--yb-text, #1c2536);
+}
+.word-pane .word-editor { min-height: 0; min-width: 0; flex: 1 }
+/* The packaged title row is empty when title and menu are both omitted. */
+.word-editor.docx-editor > div:first-child > div:first-child:has(> div > span:only-child:empty) { display: none !important }
+.word-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--yb-border, #e6e9f0) }
+.word-tools select { margin-left:auto; color:var(--yb-text-soft); border:1px solid transparent; border-radius:5px; padding:4px 26px 4px 8px; background-color:white; background-position:right 4px center }
+.word-tools select:hover { border-color:var(--yb-border) }
+.word-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  background: transparent;
+  color: inherit;
+  font: 13px/1.4 "Microsoft YaHei UI", sans-serif;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.word-tools button:hover:enabled { background: #ebf3ff; color: var(--yb-primary-deep, #155bd7) }
+.word-tools [role=alert], .word-diagram [role=alert] { font-size: 13px; color: var(--yb-danger-deep, #a32619) }
+.word-diagram { width: min(520px, 92vw); padding: 20px; color: inherit; border: none; border-radius: 8px }
+.word-diagram::backdrop { background: rgb(28 37 54 / 35%) }
+.word-diagram textarea { display: block; box-sizing: border-box; width: 100%; margin: 12px 0; padding: 10px; resize: vertical; font: 14px/1.6 Consolas, monospace; border: 1px solid var(--yb-border, #e6e9f0) }
+.word-diagram .word-tools { justify-content: flex-end; padding: 0; border: none }
+.word-diagram button:last-child { background: var(--yb-primary-deep, #155bd7); color: white }
+.word-diagram button:disabled { opacity: .6; cursor: default }

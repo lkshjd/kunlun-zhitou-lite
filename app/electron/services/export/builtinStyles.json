@@ -1,0 +1,19 @@
+[
+  {
+    "id": "builtin-blind-standard", "name": "标准暗标（监理大纲）", "builtin": true,
+    "page": { "paper": "A4", "landscape": false, "top": 20, "bottom": 20, "left": 20, "right": 20, "header": 0, "footer": 0 },
+    "body": { "font": "宋体", "size": 14, "bold": false, "align": "both", "before": 0, "after": 0, "indent": 2, "line": 28, "lineRule": "exact" },
+    "headings": [
+      { "font": "宋体", "size": 16, "bold": true, "align": "left", "before": 0, "after": 0, "indent": 0 },
+      { "font": "宋体", "size": 14, "bold": false, "align": "both", "before": 0, "after": 0, "indent": 2 },
+      { "font": "宋体", "size": 14, "bold": false, "align": "both", "before": 0, "after": 0, "indent": 2 },
+      { "font": "宋体", "size": 14, "bold": false, "align": "both", "before": 0, "after": 0, "indent": 2 },
+      { "font": "宋体", "size": 14, "bold": false, "align": "both", "before": 0, "after": 0, "indent": 2 },
+      { "font": "宋体", "size": 14, "bold": false, "align": "both", "before": 0, "after": 0, "indent": 2 }
+    ],
+    "numbering": "blind_dunhao", "toc": false, "tocDepth": 3,
+    "table": { "font": "宋体", "size": 10.5, "repeatHeader": true, "keepRows": true, "border": 0.5, "linePt": 28, "center": true },
+    "cover": { "enabled": true, "text": "监理大纲（正本）", "font": "黑体", "size": 26, "linePt": 28 },
+    "header": "", "footer": "", "watermark": "", "pageNumber": "none", "pageAlign": "center", "blind": true, "strictBlind": true
+  }
+]

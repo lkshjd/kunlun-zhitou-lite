@@ -1,0 +1,21 @@
+# Installed packages, packaging output and shared NTFS junctions
+/node_modules/
+/release/
+/resources/
+
+# Local tooling, test profiles, temporary files and application logs
+/.cache/
+/tests/tmp/
+*.log
+*.tmp
+*.tmp.*
+*.temp
+__pycache__/
+*.py[cod]
+.pytest_cache/
+/coverage/
+/user_config.json
+
+# OS metadata
+.DS_Store
+Thumbs.db

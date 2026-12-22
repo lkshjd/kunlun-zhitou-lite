@@ -1,0 +1,110 @@
+.technical-outline {
+  --to-tint: color-mix(in srgb, var(--yb-primary) 9%, var(--yb-surface));
+  display: flex;
+  flex-direction: column;
+  width: 230px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--yb-surface);
+  border-right: 1px solid var(--yb-border);
+  color: var(--yb-text);
+  font-size: 13px;
+}
+
+.technical-outline button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 6px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+  cursor: pointer;
+}
+.technical-outline button:enabled:hover { color: var(--yb-primary-deep); background: var(--to-tint) }
+.technical-outline :disabled { opacity: .5; cursor: not-allowed }
+.technical-outline :focus-visible { outline: 2px solid var(--yb-primary); outline-offset: -2px }
+.technical-outline :is(.to-heading, .to-tools, li, .to-preview) { display: flex; align-items: center }
+.technical-outline .to-heading {
+  flex: none;
+  height: 46px;
+  padding: 0 8px 0 14px;
+  gap: 6px;
+  border-bottom: 1px solid var(--yb-border-soft);
+}
+.technical-outline .to-heading strong { font-size: 15px }
+.technical-outline .to-heading span, .technical-outline .to-tools span { margin-right: auto; color: var(--yb-text-soft); font-size: 12px }
+.technical-outline .to-heading button { color: var(--yb-primary-deep); font-size: 12px }
+.technical-outline ol { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 6px; list-style: none }
+.technical-outline li { position: relative; height: 45px; border-radius: 5px }
+.technical-outline li:hover { background: var(--yb-bg) }
+.technical-outline li[data-selected=true], .technical-outline .to-preview {
+  color: var(--yb-primary-deep);
+  background: var(--to-tint);
+  font-weight: 600;
+}
+.technical-outline li[data-moving=true] { opacity: .42 }
+.technical-outline li[data-marker]::before {
+  content: '';
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  background: var(--yb-primary);
+}
+.technical-outline li[data-marker=after]::before { top: auto; bottom: -1px }
+.technical-outline .to-grip { flex: 0 0 23px; padding: 0; touch-action: none; cursor: grab; color: var(--yb-text-muted) }
+.technical-outline .to-select { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center;
+  justify-items: start; gap: 0; height: 100%; padding-left: 1px; text-align: left }
+.technical-outline .to-title { max-width: 100% }
+.technical-outline .to-meta { display: flex; gap: 7px; max-width: 100%; color: var(--yb-text-soft); font-size: 11px; font-weight: 400 }
+.technical-outline .to-meta [data-state=written] { color: var(--yb-success-deep) }
+.technical-outline .to-meta [data-state=manual] { color: var(--yb-warning-deep) }
+.technical-outline .to-select span:not(.sr-only), .technical-outline .to-preview span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.technical-outline small { flex: none; margin-left: auto; font-size: 12px; font-weight: 400; color: var(--yb-text-soft) }
+.technical-outline .to-preview { height: 100%; padding: 0 10px; border-radius: 6px; box-shadow: var(--yb-shadow-lg) }
+.technical-outline .to-empty { justify-content: center; color: var(--yb-text-soft) }
+.technical-outline .to-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 12px 12px;
+  max-height: 60%;
+  overflow: auto;
+  font-size: 12px;
+  border-top: 1px solid var(--yb-border);
+}
+.technical-outline .to-tools { gap: 3px; color: var(--yb-text-soft) }
+.technical-outline .to-tools button:last-child:enabled:hover, .technical-outline .to-confirm {
+  color: var(--yb-danger-deep);
+  background: var(--yb-danger-soft);
+}
+.technical-outline .to-confirm { padding: 6px; overflow-wrap: anywhere; border-radius: 6px }
+.technical-outline .to-confirm div { text-align: right }
+.technical-outline .to-confirm button:first-child { color: var(--yb-text-soft) }
+.technical-outline .to-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; background: var(--yb-border-soft); padding: 2px; border-radius: 6px }
+.technical-outline .to-options button { padding: 0 2px; color: var(--yb-text-soft) }
+.technical-outline .to-options button[aria-pressed=true] { color: var(--yb-primary-deep); background: var(--yb-surface); box-shadow: var(--yb-shadow-xs); font-weight: 600 }
+.technical-outline :is(input, textarea) {
+  min-width: 0;
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid var(--yb-border);
+  border-radius: 5px;
+  font: inherit;
+  color: var(--yb-text);
+  background: var(--yb-bg);
+}
+.technical-outline textarea { font-size: 13px; line-height: 1.65; resize: vertical; min-height: 60px }
+.technical-outline .to-field { display: grid; gap: 3px; color: var(--yb-text-soft) }
+.technical-outline .to-field textarea { min-height: 46px }

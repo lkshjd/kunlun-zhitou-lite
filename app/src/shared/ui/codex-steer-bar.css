@@ -1,0 +1,15 @@
+.codex-steer {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  padding: 8px 14px; background: var(--yb-bg); border-bottom: 1px solid var(--yb-border);
+  color: var(--yb-text); font-size: 13px; flex-shrink: 0;
+}
+.codex-steer label { font-weight: 600; }
+.codex-steer input { flex: 1 1 180px; min-width: 0; }
+.codex-steer :is(input,button) {
+  padding: 5px 8px; border: 1px solid var(--yb-border); border-radius: var(--yb-radius-sm);
+  font: inherit; color: inherit; background: var(--yb-surface);
+}
+.codex-steer :is(input,button):focus-visible { outline: 2px solid var(--yb-primary); outline-offset: 1px; }
+.codex-steer .codex-steer-quick { color: var(--yb-primary-deep); font-weight: 600; }
+.codex-steer button:disabled { opacity: .55; }
+.codex-steer-notice { flex-basis: 100%; color: var(--yb-text-soft); }

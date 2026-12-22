@@ -1,0 +1,60 @@
+.bid-studio { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; background: var(--yb-bg) }
+.studio-toolbar, .studio-source, .studio-toolbar form, .studio-toolbar label, .studio-intro > div {
+  display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap;
+}
+fieldset.studio-toolbar {
+  flex: none; margin: 0; padding: 7px 18px; gap: 4px; font-size: 13px;
+  background: var(--yb-surface); border: 0; border-bottom: 1px solid var(--yb-border);
+}
+.studio-toolbar label { font-size: 15px; font-weight: 600; flex-wrap: nowrap }
+.studio-toolbar label svg, .studio-intro > svg { color: var(--yb-primary-deep) }
+.studio-toolbar label svg { width: 18px; height: 18px; flex: none }
+.studio-source { margin-left: auto; color: var(--yb-text-soft) }
+.studio-source span { max-width: min(32vw, 44ch); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 8px }
+.studio-toolbar :is(input,select,button), .studio-draft :is(button,textarea), .studio-intro button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font: inherit; color: var(--yb-text); background-color: white; border: 1px solid var(--yb-border);
+  border-radius: 5px; padding: 6px 10px; min-width: 0; max-width: 100%;
+}
+.studio-toolbar select { field-sizing: content; max-width: min(42vw, 580px); background-position: right 6px center; padding: 4px 30px 4px 2px; border-color: transparent; text-overflow: ellipsis }
+.studio-toolbar button { border-color: transparent }
+.studio-toolbar .studio-new { padding: 6px; color: var(--yb-primary-deep); border-color: var(--yb-border) }
+.studio-toolbar .studio-rename { padding: 6px; color: var(--yb-text-soft); border-color: var(--yb-border) }
+.studio-toolbar .studio-rename:enabled:hover { color: var(--yb-primary-deep); border-color: var(--yb-primary) }
+.studio-toolbar .studio-delete { padding: 6px; color: var(--yb-text-soft); border-color: var(--yb-border) }
+.studio-toolbar .studio-delete:enabled:hover { color: var(--yb-danger-deep); border-color: var(--yb-danger-deep) }
+.studio-confirm-text { margin: 0 0 18px; max-width: 420px; line-height: 1.6; color: var(--yb-text-soft); font-size: 13px }
+.studio-dialog-actions { display: flex; align-items: center; gap: 10px }
+.studio-toolbar .studio-dialog-actions button { padding: 9px 16px }
+.studio-toolbar .studio-danger { background: var(--yb-danger-deep); color: white; border-color: transparent }
+.studio-toolbar .studio-danger:enabled:hover { border-color: var(--yb-danger-deep); opacity: .92 }
+.studio-toolbar dialog { color: inherit; padding: 24px; border: none; border-radius: 8px; max-width: 94vw }
+.studio-toolbar dialog::backdrop { background: rgb(28 37 54 / 30%) }
+.studio-toolbar h2, .studio-intro h2 { font-size: 20px; margin: 0 0 16px }
+.studio-toolbar input { width: min(320px, 80vw); padding: 9px 12px }
+.studio-intro, .studio-draft { padding: clamp(16px, 4vw, 54px); overflow: auto; background: white; flex: 1 }
+.studio-intro { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 24px max(24px, (100% - 480px)/2) 12vh; gap: 0 }
+.studio-dropzone { cursor: pointer; position: relative; transition: background-color .16s ease }
+.studio-dropzone::after {
+  content: ""; position: absolute; inset: 18px; border: 1.5px dashed transparent; border-radius: 12px; pointer-events: none;
+  transition: border-color .16s ease;
+}
+.studio-dropzone:hover::after { border-color: var(--yb-border) }
+.studio-dropzone[data-dragging="true"] { background: #f3f7ff }
+.studio-dropzone[data-dragging="true"]::after { border-color: var(--yb-primary); border-width: 2px }
+.studio-intro > svg { width: 36px; height: 36px; margin-bottom: 18px }
+.studio-intro p { margin: -6px 0 24px; color: var(--yb-text-soft) }
+.studio-intro button, .studio-toolbar form button { padding: 9px 16px }
+.studio-intro button:first-child, .studio-toolbar .studio-primary, .studio-draft .studio-primary { background: var(--yb-primary-deep); color: white; border-color: transparent }
+:is(.studio-intro,.studio-toolbar,.studio-draft) button:enabled:hover, .studio-toolbar select:hover:enabled { border-color: var(--yb-primary); box-shadow: var(--yb-shadow-xs) }
+:is(.studio-intro,.studio-toolbar,.studio-draft) :disabled:not(fieldset) { opacity: .62; cursor: not-allowed }
+.studio-draft textarea { display: block; width: 100%; height: 54vh; line-height: 1.9; padding: 18px; margin-bottom: 16px; resize: vertical }
+.bid-studio > [role=alert], .studio-toolbar [role=alert] { padding: 8px 18px; color: var(--yb-danger-deep); overflow-wrap: anywhere }
+.bid-studio:has(dialog[open]) > [role=alert] { display:none }
+.bid-studio > .biz-page { border: none; border-radius: 0; flex: 1 }
+@media(max-width: 740px) {
+  fieldset.studio-toolbar { padding: 6px 10px }
+  .studio-source { margin-left: 0; gap: 4px }
+  .studio-toolbar select { max-width: 72vw }
+  .studio-source span { max-width: 25vw }
+}

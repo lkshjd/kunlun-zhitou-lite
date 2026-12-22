@@ -1,0 +1,65 @@
+appId: com.yibiao.client
+productName: 昆仑智投
+copyright: Copyright © 2026
+
+directories:
+  output: release
+  buildResources: build-res
+
+# 打进 app.asar 的部分
+files:
+  - electron/**/*
+  - review-harness/**/*
+  - dist/**/*
+  - assets/**/*
+  - requirements-studio.txt
+  - index.html
+  - package.json
+  - '!**/*.map'
+  - '!tests/**/*'
+  - '!scripts/**/*'
+
+# 必须保持解包（外部进程 / 原生二进制 / 大文件），放到 resources/ 下
+extraResources:
+  - from: resources/review-codex
+    to: review-codex
+  - from: resources/review-harness
+    to: review-harness
+  - from: resources/ocr-v6
+    to: ocr-v6
+  - from: resources/ocr-models
+    to: ocr-models
+  - from: resources/review-search
+    to: review-search
+  - from: resources/officecli
+    to: officecli
+
+asar: true
+asarUnpack:
+  - '**/*.node'
+  - electron/services/**/*.py
+  - electron/services/search/worker.py
+  - 'node_modules/pdfjs-dist/{cmaps,standard_fonts,wasm}/**'
+  # The OCR worker loads from the real filesystem and resolves its dependencies there.
+  - 'node_modules/{tesseract.js,tesseract.js-core,bmp-js,idb-keyval,is-url,node-fetch,opencollective-postinstall,regenerator-runtime,wasm-feature-detect,zlibjs,whatwg-url,tr46,webidl-conversions}/**'
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: assets/icon.ico
+  # 二进制名与原产物一致
+  executableName: 昆仑智投
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${productName}-${version}-setup.${ext}
+  shortcutName: ${productName}
+
+# 更新源与原应用一致（electron-updater 走 GitHub Releases）
+publish:
+  provider: github
+  owner: FB208
+  repo: OpenBidKit_Yibiao

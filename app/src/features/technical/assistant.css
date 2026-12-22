@@ -1,0 +1,71 @@
+.technical-assistant {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
+  color: var(--yb-text); background: var(--yb-surface); border-left: 1px solid var(--yb-border);
+  font-size: 13px; line-height: 1.55; text-align: left; overflow-wrap: anywhere;
+}
+.technical-assistant > * { flex: none; min-width: 0 }
+.ta-heading, .ta-preferences, .ta-quick, .ta-actions, .ta-quote, .ta-tool-tabs, .ta-extras form, .ta-links {
+  display: flex; align-items: center; gap: 6px;
+}
+.ta-heading { min-height: 40px; padding: 6px 12px; border-bottom: 1px solid var(--yb-border-soft); font-size: 14px }
+.ta-heading svg { flex: none; color: var(--yb-primary-deep) }
+.ta-heading span { margin-inline-start: auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  color: var(--yb-text-soft); font-size: 12px }
+.ta-preferences { padding: 7px 12px 4px; justify-content: space-between; flex-wrap: wrap }
+.ta-preferences label { display: flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--yb-text-soft); font-size: 12px }
+.ta-preferences select { min-width: 0; padding: 2px; font-size: 12px }
+.ta-preferences input[type=number] { width: 96px; min-width: 0; padding: 2px 5px; font-size: 12px }
+.ta-quick { flex-wrap: wrap; padding: 4px 12px 8px; border-bottom: 1px solid var(--yb-border) }
+.technical-assistant :is(button,input,select,textarea) {
+  box-sizing: border-box; border: 1px solid var(--yb-border); border-radius: 6px;
+  color: var(--yb-text); background: var(--yb-surface); font: inherit;
+}
+.technical-assistant button { display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 4px 7px; cursor: pointer; min-height: 27px }
+.technical-assistant button svg { flex: none }
+.technical-assistant button:disabled { opacity: .5; cursor: not-allowed }
+.technical-assistant button:is(:hover:enabled, [aria-pressed=true]) { color: var(--yb-primary-deep); background: var(--yb-bg); border-color: var(--yb-primary) }
+.technical-assistant :focus-visible { outline: 2px solid var(--yb-primary); outline-offset: 1px }
+.technical-assistant .ta-quick button, .ta-links button { border-radius: 999px; font-size: 12px; padding: 2px 8px; line-height: 1.35 }
+.ta-scroll { flex: 1; min-height: 0; padding: 10px 12px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable }
+.ta-turn + .ta-turn { margin-block-start: 12px }
+.ta-turn p, .ta-source p { margin: 3px 0 0; white-space: pre-wrap }
+.ta-turn small { display: block; color: var(--yb-text-soft); font-size: 11px }
+.ta-turn [role=alert] { color: var(--yb-danger-deep) }
+.ta-user { margin-inline-start: 14px; padding: 6px 9px; border-radius: 8px; background: color-mix(in srgb, var(--yb-primary) 7%, var(--yb-surface)) }
+.ta-reply { padding: 8px 2px 3px }
+.ta-reply small { color: var(--yb-primary-deep); font-weight: 600 }
+.ta-step-list { list-style: none; margin: 5px 0 7px; padding: 0; font-size: 12px }
+.ta-step-list li { display: grid; grid-template-columns: max-content 7px minmax(0, 1fr); gap: 6px; align-items: baseline; padding-block: 2px }
+.ta-step-list time { color: var(--yb-text-soft); font-size: 11px; font-variant-numeric: tabular-nums }
+.ta-step-dot { align-self: start; margin-block-start: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--yb-primary-deep) }
+.ta-step-list [data-kind=status] { color: var(--yb-text-soft) }
+.ta-step-list [data-kind=status] .ta-step-dot { background: var(--yb-text-soft) }
+.ta-step-list [data-kind=thought] > span:last-child { background: var(--yb-bg); border-radius: 4px; padding: 1px 5px }
+.ta-step-list [data-kind=thought] .ta-step-dot { background: transparent; border: 1px solid var(--yb-primary-deep) }
+.ta-steps summary { color: var(--yb-primary-deep) }
+.ta-turn details { margin-block-start: 4px; color: var(--yb-text-soft); font-size: 12px }
+.ta-turn blockquote { margin: 4px 0; padding-inline-start: 8px; border-inline-start: 2px solid var(--yb-border); white-space: pre-wrap }
+.ta-links { flex-wrap: wrap; margin-block-start: 6px }
+.ta-links button { max-width: 100%; color: var(--yb-primary-deep); text-align: left }
+.technical-assistant .ta-undo { margin-block-start: 6px; font-size: 12px; color: var(--yb-primary-deep) }
+.ta-empty, .ta-muted, .ta-notice { color: var(--yb-text-soft); font-size: 12px }
+.ta-empty { margin: 6px 0 }
+.ta-notice { margin: 0 12px 5px; max-height: 42px; overflow: auto }
+.ta-compose { margin: 0 10px 6px; border: 1px solid var(--yb-border); border-radius: 8px; padding: 6px }
+.ta-compose:focus-within { border-color: var(--yb-primary) }
+.ta-compose textarea { display: block; width: 100%; padding: 3px; border-color: transparent; resize: vertical; max-height: 15vh }
+.ta-actions { justify-content: space-between; margin-block-start: 4px; flex-wrap: wrap }
+.technical-assistant .ta-primary { color: white; background: var(--yb-primary-deep); border-color: transparent; padding-inline: 10px }
+.technical-assistant .ta-primary:hover:enabled { color: white; background: var(--yb-primary) }
+.ta-quote { font-size: 12px; justify-content: space-between; background: var(--yb-bg); padding-inline: 5px; margin-block-end: 4px }
+.ta-quote span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.ta-extras { border-top: 1px solid var(--yb-border); padding: 5px 10px; max-height: 28%; overflow: auto; overscroll-behavior: contain }
+.technical-assistant summary { cursor: pointer; font-size: 12px }
+.ta-extras > summary { color: var(--yb-text-soft) }
+.ta-tool-tabs, .ta-extras form { margin-block: 5px; flex-wrap: wrap }
+.ta-extras :is(button,input) { font-size: 12px }
+.ta-extras input { flex: 1 1 100px; min-width: 0; padding: 4px 6px }
+.ta-image img { display: block; max-width: 100%; max-height: 140px; margin-block: 4px; object-fit: contain }
+.ta-source { margin: 4px 0; padding-block-start: 4px; border-top: 1px solid var(--yb-border-soft) }
+.ta-source button { margin-block-start: 5px }

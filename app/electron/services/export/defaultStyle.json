@@ -1,0 +1,17 @@
+{
+  "page": { "paper": "A4", "landscape": false, "top": 25.4, "bottom": 25.4, "left": 25.4, "right": 25.4, "header": 12, "footer": 12 },
+  "body": { "font": "宋体", "size": 12, "bold": false, "align": "both", "before": 0, "after": 0, "indent": 2, "line": 1.5, "lineRule": "multiple" },
+  "headings": [
+    { "font": "黑体", "size": 18, "bold": true, "align": "center", "before": 16, "after": 12 },
+    { "font": "黑体", "size": 16, "bold": true, "align": "left", "before": 12, "after": 8 },
+    { "font": "黑体", "size": 14, "bold": true, "align": "left", "before": 8, "after": 6 },
+    { "font": "宋体", "size": 12, "bold": true, "align": "left", "before": 6, "after": 4 },
+    { "font": "宋体", "size": 12, "bold": true, "align": "left", "before": 6, "after": 4 },
+    { "font": "宋体", "size": 12, "bold": true, "align": "left", "before": 6, "after": 4 }
+  ],
+  "numbering": "decimal", "toc": true, "tocDepth": 3,
+  "table": { "font": "宋体", "size": 10.5, "repeatHeader": true, "keepRows": true, "border": 0.5, "linePt": 0, "center": false },
+  "cover": { "enabled": false, "text": "", "font": "黑体", "size": 26, "linePt": 28 },
+  "strictBlind": false,
+  "header": "", "footer": "", "pageNumber": "pageTotal", "pageAlign": "center", "watermark": "", "blind": false
+}

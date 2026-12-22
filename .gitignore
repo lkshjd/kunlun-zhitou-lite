@@ -1,0 +1,29 @@
+# Local runtime, archives and workspace metadata
+/runtime/
+/archive/
+/docs/*.xlsx
+/.serena/
+**/.codegraph/
+
+# Dependencies and generated files
+**/node_modules/
+**/__pycache__/
+/app/dist/
+*.pyc
+*.pyo
+*.log
+
+# Local environment and OS metadata
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Distribution binaries and model archives
+*.[eE][xX][eE]
+*.[dD][lL][lL]
+*.[aA][sS][aA][rR]
+*.[zZ][iI][pP]
+*.[oO][nN][nN][xX]
+*.[tT][aA][rR]
+*.[wW][hH][lL]

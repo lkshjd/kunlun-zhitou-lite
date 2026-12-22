@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src yibiao-asset: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
+<title>投标人资料</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #f8fafd;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-size: 13px;
+    line-height: 1.6;
+    padding-bottom: 78px;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 14px 24px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .topbar h1 { margin: 0; font-size: 15px; font-weight: 600; }
+  .topbar .sub { color: #64748b; font-size: 12px; }
+  .grow { flex: 1; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 18px 24px 0; }
+  .intro {
+    background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px;
+    padding: 12px 14px; color: #1e40af; font-size: 12px; margin-bottom: 16px;
+  }
+  .intro strong { font-weight: 600; }
+  .section {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+    padding: 16px 18px; margin-bottom: 14px;
+  }
+  .section h2 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+  .section .desc { color: #64748b; font-size: 12px; margin-bottom: 12px; }
+  .field { margin-bottom: 12px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { display: block; font-weight: 500; margin-bottom: 4px; }
+  .field .hint { color: #94a3b8; font-size: 11.5px; margin-bottom: 5px; }
+  .req { color: #dc2626; margin-left: 3px; }
+  input[type="text"], textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 7px;
+    font-size: 13px; font-family: inherit; color: #0f172a; background: #fff; outline: none;
+  }
+  input[type="text"]:focus, textarea:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+  textarea { resize: vertical; line-height: 1.65; }
+  .filled input[type="text"], .filled textarea { border-color: #86efac; }
+  .upload {
+    display: flex; align-items: center; gap: 12px;
+    padding: 9px 10px; border: 1px solid #e2e8f0; border-radius: 9px; margin-bottom: 8px;
+    background: #fff;
+  }
+  .upload.done { background: #f0fdf4; border-color: #bbf7d0; }
+  .thumb {
+    width: 46px; height: 46px; flex: none; border-radius: 6px; border: 1px solid #e2e8f0;
+    background: #f8fafc; object-fit: cover; display: block;
+  }
+  .thumb.placeholder { display: flex; align-items: center; justify-content: center; color: #cbd5e1; font-size: 11px; }
+  .upload .meta { flex: 1; min-width: 0; }
+  .upload .meta .name { font-weight: 500; }
+  .upload .meta .file { color: #16a34a; font-size: 11.5px; word-break: break-all; }
+  .upload .meta .empty { color: #94a3b8; font-size: 11.5px; }
+  button {
+    font-family: inherit; font-size: 12.5px; border-radius: 7px; cursor: pointer;
+    padding: 7px 13px; border: 1px solid #cbd5e1; background: #fff; color: #334155;
+  }
+  button:hover:not(:disabled) { border-color: #94a3b8; }
+  button:disabled { cursor: not-allowed; opacity: .55; }
+  button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+  button.primary:hover:not(:disabled) { background: #1d4ed8; border-color: #1d4ed8; }
+  button.link { border: none; background: none; color: #dc2626; padding: 6px 4px; }
+  button.link:hover { text-decoration: underline; }
+  .footer {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    background: #fff; border-top: 1px solid #e2e8f0;
+    padding: 12px 24px; display: flex; align-items: center; gap: 12px;
+  }
+  .progress { font-size: 12px; color: #475569; }
+  .bar { width: 160px; height: 6px; border-radius: 3px; background: #e2e8f0; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: #2563eb; width: 0; transition: width .2s; }
+  .toast {
+    position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%);
+    background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 8px; font-size: 12.5px;
+    opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30;
+  }
+  .toast.show { opacity: .95; }
+  .toast.err { background: #b91c1c; }
+  .empty-tip { color: #94a3b8; padding: 20px; text-align: center; }
+  .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #475569; cursor: pointer; user-select: none; }
+  .toggle input { width: 14px; height: 14px; margin: 0; cursor: pointer; }
+  .why {
+    display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 10px;
+    font-size: 11px; font-weight: 400; vertical-align: 1px;
+    background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8;
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>投标人资料</h1>
+    <span class="sub" id="pathTip"></span>
+    <span class="grow"></span>
+    <label class="toggle"><input type="checkbox" id="showAll"><span>显示全部可选材料</span></label>
+    <span class="sub" id="savedTip"></span>
+  </div>
+
+  <div class="wrap">
+    <div class="intro">
+      <strong>这里填的内容会在生成标书时直接写进正文</strong>，不用等生成完再补。
+      带 <span class="req">*</span> 的是关键项，留空的项生成时仍会保留待补标记，AI 不会替你编造。
+      文件可以选择图片或 PDF，图片会插入正文对应位置。
+    </div>
+    <div id="sections"></div>
+  </div>
+
+  <div class="footer">
+    <span class="progress" id="progressText">准备中…</span>
+    <div class="bar"><span id="progressBar"></span></div>
+    <span class="grow"></span>
+    <button id="btnReload">重新载入</button>
+    <button id="btnSave">保存</button>
+    <button id="btnSaveClose" class="primary">保存并关闭</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  const projectId = new URLSearchParams(location.search).get('projectId') || '';
+  const bridge = (window.yibiao && window.yibiao.bidderProfile) || null;
+  let profile = { facts: {}, uploads: {} };
+  let schema = { factSections: [], uploadSections: [] };
+  let schemaFull = { factSections: [], uploadSections: [] };
+  let saving = false;
+
+  const el = (id) => document.getElementById(id);
+
+  // 默认只显示「关键项 + 招标文件真正提到」的项，避免一上来就是三十行大表
+  function showAllEnabled() {
+    return Boolean(el('showAll') && el('showAll').checked);
+  }
+
+  function activeSchema() {
+    return showAllEnabled() && (schemaFull.factSections || []).length ? schemaFull : schema;
+  }
+
+  function toast(message, isError) {
+    const node = el('toast');
+    node.textContent = message;
+    node.className = 'toast show' + (isError ? ' err' : '');
+    clearTimeout(node._timer);
+    node._timer = setTimeout(() => { node.className = 'toast'; }, 2200);
+  }
+
+  // 标记这一项为什么出现在清单里（必填 / 招标文件提到）
+  function applyWhy(node, item) {
+    if (!item.why || showAllEnabled()) return;
+    const tag = document.createElement('span');
+    tag.className = 'why';
+    tag.textContent = item.why === 'required' ? '关键项' : '招标文件要求';
+    node.appendChild(tag);
+  }
+
+  function renderUploads(item) {
+    const current = profile.uploads[item.key];
+    const row = document.createElement('div');
+    row.className = 'upload' + (current ? ' done' : '');
+
+    if (current && /\.(png|jpe?g|gif|bmp|webp)$/i.test(current.asset_url)) {
+      const img = document.createElement('img');
+      img.className = 'thumb';
+      img.src = current.asset_url;
+      row.appendChild(img);
+    } else {
+      const box = document.createElement('div');
+      box.className = 'thumb placeholder';
+      box.textContent = current ? '已选' : '未选';
+      row.appendChild(box);
+    }
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = item.label;
+    if (item.required) name.insertAdjacentHTML('beforeend', '<span class="req">*</span>');
+    applyWhy(name, item);
+    const file = document.createElement('div');
+    file.className = current ? 'file' : 'empty';
+    file.textContent = current ? (current.file_name || '已上传') : (item.hint || '尚未选择文件');
+    meta.appendChild(name);
+    meta.appendChild(file);
+    row.appendChild(meta);
+
+    const pick = document.createElement('button');
+    pick.textContent = current ? '重新选择' : '选择文件';
+    pick.addEventListener('click', async () => {
+      pick.disabled = true;
+      try {
+        const result = await bridge.pickUpload({ projectId, key: item.key, label: item.label });
+        if (result && result.canceled) return;
+        if (!result || !result.asset_url) {
+          toast((result && result.error) || '选择失败', true);
+          return;
+        }
+        profile.uploads[item.key] = { asset_url: result.asset_url, file_name: result.file_name };
+        rerender();
+        toast('已选择：' + (result.file_name || item.label));
+      } catch (error) {
+        toast('选择失败：' + (error && error.message ? error.message : error), true);
+      } finally {
+        pick.disabled = false;
+      }
+    });
+    row.appendChild(pick);
+
+    if (current) {
+      const remove = document.createElement('button');
+      remove.className = 'link';
+      remove.textContent = '移除';
+      remove.addEventListener('click', async () => {
+        delete profile.uploads[item.key];
+        try { await bridge.removeUpload({ projectId, key: item.key }); } catch (e) { /* 忽略 */ }
+        rerender();
+      });
+      row.appendChild(remove);
+    }
+
+    return row;
+  }
+
+  function renderFacts(item) {
+    const value = profile.facts[item.key] || '';
+    const wrap = document.createElement('div');
+    wrap.className = 'field' + (value.trim() ? ' filled' : '');
+
+    const label = document.createElement('label');
+    label.textContent = item.label;
+    if (item.required) label.insertAdjacentHTML('beforeend', '<span class="req">*</span>');
+    applyWhy(label, item);
+    wrap.appendChild(label);
+
+    if (item.hint) {
+      const hint = document.createElement('div');
+      hint.className = 'hint';
+      hint.textContent = item.hint;
+      wrap.appendChild(hint);
+    }
+
+    const input = document.createElement(item.multiline ? 'textarea' : 'input');
+    if (item.multiline) {
+      input.rows = item.rows || 4;
+    } else {
+      input.type = 'text';
+    }
+    input.value = value;
+    input.placeholder = item.hint || '请填写真实信息';
+    input.addEventListener('input', () => {
+      const text = input.value.trim();
+      if (text) profile.facts[item.key] = input.value;
+      else delete profile.facts[item.key];
+      wrap.classList.toggle('filled', Boolean(text));
+      updateProgress();
+    });
+    wrap.appendChild(input);
+    return wrap;
+  }
+
+  function render() {
+    const host = el('sections');
+    host.textContent = '';
+    const view = activeSchema();
+
+    for (const section of view.factSections || []) {
+      const card = document.createElement('div');
+      card.className = 'section';
+      card.innerHTML = '<h2></h2><div class="desc"></div>';
+      card.querySelector('h2').textContent = section.title;
+      card.querySelector('.desc').textContent = section.desc || '';
+      for (const item of section.items) card.appendChild(renderFacts(item));
+      host.appendChild(card);
+    }
+
+    for (const section of view.uploadSections || []) {
+      const card = document.createElement('div');
+      card.className = 'section';
+      card.innerHTML = '<h2></h2><div class="desc"></div>';
+      card.querySelector('h2').textContent = section.title;
+      card.querySelector('.desc').textContent = section.desc || '';
+      for (const item of section.items) card.appendChild(renderUploads(item));
+      host.appendChild(card);
+    }
+
+    if (!host.children.length) {
+      const tip = document.createElement('div');
+      tip.className = 'empty-tip';
+      tip.textContent = '尚未解析招标文件，暂无资料清单。请先在软件里解析招标文件后回来刷新。';
+      host.appendChild(tip);
+    }
+
+    updateProgress();
+  }
+
+  // 关键项进度始终按「全部清单」统计，不受"只看关键项/展开全部"切换影响
+  function updateProgress() {
+    let requiredTotal = 0;
+    let requiredDone = 0;
+    const baseline = (schemaFull.factSections || []).length ? schemaFull : schema;
+    for (const section of baseline.factSections || []) {
+      for (const item of section.items) {
+        if (!item.required) continue;
+        requiredTotal += 1;
+        if ((profile.facts[item.key] || '').trim()) requiredDone += 1;
+      }
+    }
+    for (const section of baseline.uploadSections || []) {
+      for (const item of section.items) {
+        if (!item.required) continue;
+        requiredTotal += 1;
+        if (profile.uploads[item.key]) requiredDone += 1;
+      }
+    }
+    const filledFacts = Object.keys(profile.facts).length;
+    const filledUploads = Object.keys(profile.uploads).length;
+    el('progressText').textContent = requiredTotal
+      ? '关键项 ' + requiredDone + '/' + requiredTotal + '（已填 ' + filledFacts + ' 项信息、' + filledUploads + ' 份材料）'
+      : '尚未解析招标文件';
+    el('progressBar').style.width = requiredTotal ? Math.round((requiredDone / requiredTotal) * 100) + '%' : '0%';
+  }
+
+  function rerender() {
+    render();
+  }
+
+  async function loadData() {
+    if (!bridge) {
+      toast('无法连接主程序', true);
+      return;
+    }
+    try {
+      const data = await bridge.load({ projectId });
+      profile = (data && data.profile) || { facts: {}, uploads: {} };
+      schema = (data && data.schema) || { factSections: [], uploadSections: [] };
+      schemaFull = (data && data.schemaFull) || schema;
+      const parts = [];
+      if (data && data.profile_path) parts.push('保存位置：' + data.profile_path);
+      if (data && data.hasAnalysis) parts.push('清单已按本项目招标文件筛过');
+      el('pathTip').textContent = parts.join(' · ');
+      render();
+    } catch (error) {
+      toast('载入失败：' + (error && error.message ? error.message : error), true);
+    }
+  }
+
+  async function save(closeAfter) {
+    if (saving) return;
+    saving = true;
+    el('btnSave').disabled = true;
+    el('btnSaveClose').disabled = true;
+    try {
+      const result = await bridge.save({ projectId, profile });
+      if (result && result.profile) profile = result.profile;
+      el('savedTip').textContent = '已保存 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      toast('资料已保存');
+      render();
+      if (closeAfter) window.close();
+    } catch (error) {
+      toast('保存失败：' + (error && error.message ? error.message : error), true);
+    } finally {
+      saving = false;
+      el('btnSave').disabled = false;
+      el('btnSaveClose').disabled = false;
+    }
+  }
+
+  el('btnSave').addEventListener('click', () => save(false));
+  el('btnSaveClose').addEventListener('click', () => save(true));
+  el('btnReload').addEventListener('click', loadData);
+  el('showAll').addEventListener('change', () => render());
+  if (bridge && bridge.onRefresh) {
+    bridge.onRefresh(() => loadData());
+  }
+  document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === 's') {
+      event.preventDefault();
+      save(false);
+    }
+  });
+
+  loadData();
+})();
+</script>
+</body>
+</html>

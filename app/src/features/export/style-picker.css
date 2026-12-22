@@ -1,0 +1,25 @@
+.style-picker { color: var(--yb-text, #1c2536); font: 14px/1.55 "Microsoft YaHei UI", sans-serif; min-width: 0; text-align: left; }
+.style-picker * { box-sizing: border-box; }
+.style-picker .sp-actions, .style-picker .sp-tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.style-picker .sp-actions label, .style-picker .sp-check { display: flex; gap: 8px; align-items: center; }
+.style-picker :is(button, input, select) { font: inherit; color: inherit; border: 1px solid var(--yb-border, #e6e9f0); border-radius: 5px; padding: 5px 9px; background: white; min-width: 0; max-width: 100%; }
+.style-picker button { cursor: pointer; }
+.style-picker :disabled { cursor: not-allowed; opacity: .58; }
+.style-picker :focus-visible { outline: 2px solid var(--yb-primary, #2174fd); outline-offset: 2px; }
+.style-picker button:hover:not(:disabled) { border-color: var(--yb-primary, #2174fd); }
+.style-picker .sp-modal { width: min(740px, 94vw); max-height: 90vh; overflow: auto; padding: 22px; color: inherit; border: 0; border-radius: 10px; }
+.style-picker .sp-modal::backdrop { background: rgb(28 37 54 / 35%); }
+.style-picker .sp-modal fieldset { display: block; min-width: 0; padding: 0; margin: 0; border: 0; }
+.style-picker .sp-modal label:not(.sp-check) { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
+.style-picker .sp-modal :is(input:not([type=checkbox]),select) { width: 100%; }
+.style-picker .sp-modal input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #2174fd; }
+.style-picker .sp-tabs { margin-top: 14px; border-bottom: 1px solid #e6e9f0; }
+.style-picker .sp-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 5px; }
+.style-picker .sp-tabs [aria-pressed=true] { color: #1459c5; border-bottom-color: #2174fd; font-weight: 600; }
+.style-picker .sp-modal h3 { margin: 14px 0 8px; font-size: 15px; }
+.style-picker .sp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); gap: 10px 14px; align-items: center; }
+.style-picker .sp-sample { margin-top: 16px; padding: 16px; max-height: 140px; overflow: auto; background: #fafbfd; border-block: 1px solid #e6e9f0; overflow-wrap: anywhere; }
+.style-picker .sp-modal p { margin: 10px 0; color: #66707f; font-size: 13px; }
+.style-picker .sp-modal .sp-actions { justify-content: flex-end; margin-top: 16px; }
+.style-picker .sp-modal .sp-save { background: #2174fd; color: white; border-color: #2174fd; }
+.style-picker :is(.sp-warning, [role=alert]), .style-picker .sp-modal [role=alert] { color: #a32619; }

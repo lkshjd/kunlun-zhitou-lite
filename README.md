@@ -1,4 +1,4 @@
-# 昆仑智投极速版
+# 123
 
 本仓库提供 [React 前端](app/src/)、[Electron 主进程与后端服务](app/electron/)、[文档处理工具](app/review-harness/) 和 [运行时 Python 脚本](runtime/resources/)。企业知识库默认连接本机 127.0.0.1 的 8300 端口，可在设置中修改。
 

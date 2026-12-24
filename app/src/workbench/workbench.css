@@ -10,7 +10,26 @@ body #root select {appearance:auto}
 body #root .native-root select {appearance:none}
 .native-root[hidden]{display:none!important}
 .native-root {position:fixed;inset:0;z-index:1200;background:var(--yb-surface,#fff);overflow:auto}
-.native-root .app-shell{height:calc(100dvh - 48px);min-width:0;min-height:560px}
+.tool-content {
+  --yb-text-soft: #586575;
+  --yb-radius-sm: 5px;
+  --yb-radius-md: 8px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 48px);
+  min-width: 0;
+  min-height: 460px;
+  background: var(--yb-surface);
+  color: var(--yb-text);
+  font: 14px/1.5 "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+}
+.tool-content > [role=alert] { color: var(--yb-danger-deep); padding: 5px 14px }
+.main-area, .content-shell { display: flex; flex: 1; min-height: 0; min-width: 0 }
+.content-shell { position: relative; overflow: auto }
+.content-shell:is([data-section=history], [data-section=library], [data-section=settings]) { padding: clamp(12px, 2vw, 28px); background: var(--yb-bg) }
+.content-shell > .model-settings { margin-inline: auto }
+.content-shell > .native-review-layout { width: 100%; min-width: 0 }
+body #root .native-toolbar .tool-switch{appearance:auto;margin-right:auto;max-width:36vw;font:inherit;font-weight:600;color:#183753;border:1px solid #dae3f0;border-radius:6px;background:#fff;padding:5px 10px;cursor:pointer}
 .native-toolbar{height:48px;display:flex;align-items:center;gap:16px;padding:0 18px;background:white;border-bottom:1px solid #e4e7ec;color:#242933}
 .native-toolbar strong{flex:1}
 .native-toolbar button{border:0;border-radius:7px;color:#0066cc;background:#f0f6ff;padding:7px 12px;cursor:pointer}
@@ -21,3 +40,36 @@ body #root .native-root select {appearance:none}
   transition-duration:0s;
 }
 #workspace button[aria-busy=true] {cursor:progress;opacity:.7}
+
+dialog.native-root.desk-panel{width:min(95vw,1400px);height:92dvh;margin:auto;max-width:none;max-height:none;padding:0;border:0;box-shadow:0 18px 74px #1324423b;border-radius:14px;color:#1d3550;text-align:left;font-size:14px}
+dialog.desk-panel[open]{display:flex;flex-direction:column;overflow:hidden}
+dialog.desk-panel::backdrop{background:rgb(18 33 54/.42)}
+dialog.desk-panel[data-tool=rules]{width:min(92vw,830px);height:min(84dvh,760px)}
+.desk-panel .native-toolbar{flex:none;gap:12px}
+.desk-panel .native-toolbar strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.desk-panel .native-toolbar button:disabled{opacity:.6;cursor:wait}
+.desk-panel .biz-page,.desk-panel .review-workspace,.desk-panel .review-rules{flex:1;min-height:0;max-height:none}
+.desk-panel .review-library{border-bottom:0}
+.desk-panel .review-library label{padding-block:9px}
+.desk-panel .review-tools{font-size:14px}
+.desk-panel .desk-instructions{padding:10px 20px;background:#eff6ff;font-size:13px;line-height:1.6;color:#335577}
+.desk-panel .desk-apply{padding:12px 18px;display:flex;justify-content:end;background:white;border-top:1px solid #e4eaf3}
+.desk-panel .desk-apply button{background:#146be4;border:none;color:white;border-radius:7px;padding:9px 18px;cursor:pointer}
+.desk-panel .desk-apply button:disabled{opacity:.6;cursor:default}
+.desk-loading{position:fixed;z-index:1500;top:14px;left:50%;transform:translateX(-50%);box-shadow:0 4px 20px #18324a25;border-radius:9px}
+
+body #root .desk-panel :is(.desk-tech-line,.desk-pref,.technical-assistant) select {appearance:auto}
+body #root .desk-panel .style-picker select {appearance:auto;padding-inline-end:5px}
+body #root .desk-panel .ta-preferences select {padding:4px 7px}
+body #root .stepBar .sync-warning {color:#894405;background:#fff4dc;border-color:#f6d694}
+
+#deskReviewProgress{position:fixed;z-index:10000;bottom:22px;right:20px;display:flex;align-items:center;gap:8px;width:min(90vw,700px);padding:12px;background:white;border:1px solid #bfd5f5;border-radius:10px;box-shadow:0 6px 30px #21305025}
+#deskReviewProgress>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#deskReviewProgress input{width:35%;margin:0}
+#deskReviewProgress #stopDeskReview{color:#ab271c}
+
+.desk-word-block {margin:6px auto;max-width:840px;border-left:3px solid #d7e1ef;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 16px;background:white;color:#1a3350}
+.desk-word-block[aria-current] {background:#fff8db;border-left-color:#eea916}
+.desk-word-block small {display:block;font-size:12px;color:#67778e}
+#reviewDesk .nativeReportActions{padding:6px 14px;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+#reviewDesk .nativeReportActions[aria-busy] button{opacity:.6;cursor:wait}

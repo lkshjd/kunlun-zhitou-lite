@@ -138,7 +138,7 @@ const FATAL_RULE_LIB = [
   { id: 'F05', name: '投标有效期不满足', dim: 'form', severity: 'serious', basis: B.lawReg51,
     detect: ({ bid, elements }) => {
       if (!bid) return false;
-      const m = bid.match(/有效期[^\n。；]{0,40}?(\d+)\s*(?:个)?\s*(日历)?天/);
+      const m = bid.match(/有效期[^\n。；]{0,40}?(\d+)\s*(?:个)?\s*(?:日历)?(?:天|日(?!期|历))/);
       const need = elements?.validityDays;
       if (!m) return true;                       // 完全没写有效期
       if (need && Number(m[1]) < need) return true;
@@ -218,7 +218,7 @@ const FATAL_RULE_LIB = [
   { id: 'F21', name: '工期未响应', dim: 'responsive', severity: 'fatal', basis: B.lawReg51 + '第（六）项',
     detect: ({ bid, elements }) => {
       if (!bid || !elements?.durationDays) return false;
-      const m = bid.match(/工期[^\n。；]{0,30}?(\d+)\s*(?:个)?\s*(日历)?天/);
+      const m = bid.match(/工期[^\d\n。；]{0,30}(\d+)\s*(?:个)?\s*(?:日历)?(?:天|日(?!期|历))/);
       if (!m) return true;
       return Number(m[1]) > elements.durationDays;
     },
@@ -252,7 +252,12 @@ const FATAL_RULE_LIB = [
 
   // —— 一致性与围串标类 F27~F32 ——
   { id: 'F27', name: '项目名称不一致', dim: 'consistency', severity: 'serious', basis: B.lawReg51,
-    detect: ({ bid, elements }) => !!bid && !!elements?.projectName && !bid.includes(elements.projectName),
+    detect: ({ bid, elements }) => {
+      if (!bid || !elements?.projectName) return false;
+      const expected = elements.projectName.replace(/\s/g, '');
+      const stated = explicitProjectName(bid);
+      return !!stated && stated.replace(/\s/g, '') !== expected;
+    },
     suggestion: '全文统一项目名称表述，与招标文件封面完全一致。' },
   { id: 'F28', name: '项目编号缺失或不一致', dim: 'consistency', severity: 'normal', basis: B.lawReg51,
     detect: ({ bid, elements }) => !!bid && !!elements?.projectNo && !bid.includes(elements.projectNo),
@@ -293,13 +298,15 @@ function uniqArr(a) {
  * 筑龙式：结构化要素提取
  * 从招标文件正文抽取项目名/编号/限价/工期/质量目标/资质/业绩/人员等硬要素。
  */
+function explicitProjectName(t) {
+  return firstMatch(t, /项目名称\s*[：:][ \t　]*([^\r\n。；;|<]{2,120}?)(?=[，, \t　]+(?:工期|质量|项目编号|建设地点|招标人|标段|招标范围)|[\r\n。；;|<]|$)/);
+}
 function extractStructuralElements(text) {
   const t = String(text || '');
   const out = {};
 
   out.projectName =
-    firstMatch(t, /项目名称[：:]\s*([^\n\r]{4,60})/) ||
-    firstMatch(t, /招标项目名称[：:]\s*([^\n\r]{4,60})/) ||
+    explicitProjectName(t) ||
     firstMatch(t, /^\s*([^\n\r]{4,60}?)(?:项目)?招标公告/m);
 
   out.projectNo =
@@ -314,10 +321,10 @@ function extractStructuralElements(text) {
     if (!isNaN(n)) out.ceilingPrice = n;
   }
 
-  const duration = firstMatch(t, /工期[^\d]{0,12}(\d+)\s*(?:个)?\s*(?:日历)?天/);
+  const duration = firstMatch(t, /工期[^\d\n。；]{0,12}(\d+)\s*(?:个)?\s*(?:日历)?(?:天|日(?!期|历))/);
   if (duration) out.durationDays = Number(duration);
 
-  const validity = firstMatch(t, /投标有效期[^\d]{0,12}(\d+)\s*(?:个)?\s*(?:日历)?天/);
+  const validity = firstMatch(t, /投标有效期[^\d]{0,12}(\d+)\s*(?:个)?\s*(?:日历)?(?:天|日(?!期|历))/);
   if (validity) out.validityDays = Number(validity);
 
   out.qualityTarget =
@@ -372,7 +379,7 @@ function extractEntities(text) {
     dates: uniqArr((t.match(/20\d{2}\s*[-年/]\s*\d{1,2}\s*[-月/]\s*\d{1,2}\s*日?/g) || [])).slice(0, 40),
     codes: uniqArr((t.match(/(?:招标编号|项目编号|标段编号|证书编号)[：:]?\s*[A-Za-z0-9\-_（）()／/]{4,40}/g) || [])).slice(0, 20),
     percents: uniqArr((t.match(/\d+(?:\.\d+)?\s*%/g) || [])).slice(0, 30),
-    days: uniqArr((t.match(/\d+\s*(?:个)?\s*(?:日历)?天/g) || [])).slice(0, 30),
+    days: uniqArr((t.match(/\d+\s*(?:个)?\s*(?:日历)?(?:天|日(?!期|历))/g) || [])).slice(0, 30),
   };
 }
 
@@ -1084,14 +1091,14 @@ function checkMethodGranularity(bidText = '') {
 function locatedConsistency(tenderText,bidText,bidType){
   const fields={
     amount: /(?:^|[|；;。])\s*(?:投标总报价|投标报价合计|投标总价|报价总计|报价合计|投标报价|含税总价)\s*[：:|]\s*(?:小写\s*[：:]?\s*)?[¥￥]?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(万?元)(?![/／])/g,
-    time: /(?:^|[|；;。])\s*(?:承诺工期|计划工期|总工期|施工工期|监理服务期限|监理服务期|工期)\s*[：:|]?\s*(?:要求|为|不超过|不得超过|不得少于|不少于)?\s*(\d{1,5})\s*(?:个)?\s*(?:日历)?天/g,
-    validity: /(?:^|[|；;。])\s*(?:投标有效期|报价有效期)\s*[：:|]?\s*(?:为|不少于|不得少于|至少)?\s*(\d{1,4})\s*(?:个)?\s*(?:日历)?天/g,
+    time: /(?:^|[|；;。])\s*(?:承诺工期|计划工期|总工期|施工工期|监理服务期限|监理服务期|工期)\s*[：:|]?\s*(?:要求|为|不超过|不得超过|不得少于|不少于)?\s*(\d{1,5})\s*(?:个)?\s*(?:日历)?(?:天|日(?!期|历))/g,
+    validity: /(?:^|[|；;。])\s*(?:投标有效期|报价有效期)\s*[：:|]?\s*(?:为|不少于|不得少于|至少)?\s*(\d{1,4})\s*(?:个)?\s*(?:日历)?(?:天|日(?!期|历))/g,
   };
   const gather=(raw,field,side)=>{
     const hits=[];let page=null;
     for(const [i,line] of String(raw||'').split(/\r?\n/).entries()){
-      const marker=/^\s*(?:\[原文页 (\d+)\]|<!--\s*page\s+(\d+)\s*-->)\s*$/i.exec(line);
-      if(marker){page=Number(marker[1]||marker[2]);continue;}
+      const marker=/^\s*(?:\[原文页 (\d+)\]|<!--\s*page\s+(\d+)\s*-->|【第\s*(\d+)\s*页】)\s*$/i.exec(line);
+      if(marker){page=Number(marker[1]||marker[2]||marker[3]);continue;}
       const text=line.normalize('NFKC').replace(/\*\*/g,'');
       for(const m of text.matchAll(fields[field])){
         const value=Number(m[1].replace(/,/g,''))*(m[2]==='万元'?10000:1);
@@ -1138,10 +1145,20 @@ function runProReview({
   const ctx = { tender: tenderText, bid: bidText, elements: el, price, unbalanced, collusion, bidMeta, scoring: el.scoring };
   const items = locatedConsistency(tenderText,bidText,bidType);
 
+  // A technical volume alone cannot establish what was supplied in other volumes.
+  const fullBook = { F01:'投标函', F02:'签字盖章', F03:'法定代表人身份证明或授权书', F04:'投标保证金', F05:'投标有效期' };
+  const technicalClause = { F01:/投标函/, F02:/签字|盖章|签章/, F03:/法定代表|授权/, F04:/保证金|保函/, F05:/有效期/ };
+  const technicalRequirements = String(tenderText||'').split(/[\r\n。；]/).filter(s=>/技术标|技术分册|技术文件|技术部分/.test(s));
+  const pending = [];
   for (const rule of FATAL_RULE_LIB) {
     let hit = false;
     try { hit = !!rule.detect(ctx); } catch { hit = false; }
     if (!hit) continue;
+    if (bidType === 'technical' && fullBook[rule.id] && !(rule.id === 'F05' && bidText.includes('有效期')) &&
+        !technicalRequirements.some(s=>technicalClause[rule.id].test(s))) {
+      pending.push(fullBook[rule.id]);
+      continue;
+    }
 
     let detail = '';
     if (rule.id === 'F15') detail = `投标报价 ${price.total} ＞ 最高限价 ${el.ceilingPrice}`;
@@ -1225,6 +1242,17 @@ function runProReview({
     }
   }
 
+  if (el.projectName && bidText && !explicitProjectName(bidText) &&
+      !bidText.replace(/\s/g,'').includes(el.projectName.replace(/\s/g,''))) {
+    items.push({ruleId:'V02',dimension:'consistency',severity:'tip',title:'投标文件未提取到项目名称',
+      detail:'招标项目为“'+el.projectName+'”。当前送审文字中未提取到对应名称，无法判断是否一致。',
+      suggestion:'请核对封面、项目名称及标段。分册或暗标请结合招标文件要求判断。',source:'rule'});
+  }
+  if (pending.length) items.push({
+    ruleId:'V01',dimension:'form',severity:'tip',title:'需结合全本核对的事项',
+    detail:'技术分册未检出'+pending.join('、')+'。请核对招文对各分册的具体要求。',
+    suggestion:'核对完整投标文件及原件后再判断是否缺失。',source:'rule',
+  });
   // ---- AI 增强（可选）----
   (aiIssues || []).forEach((it) => items.push({ ...it, source: 'ai' }));
 
@@ -1270,9 +1298,9 @@ function runProReview({
 
   const conclusion = pass
     ? stats.serious > 0
-      ? `通过否决项审查，但有 ${stats.serious} 项重大问题需整改；本次送审 ${scopeLabel} 评分预估 ${scopeScore}`
-      : `审核通过，未发现否决项（${stats.total} 项提示/一般问题）；本次送审 ${scopeLabel} 评分预估 ${scopeScore}`
-    : `存在 ${stats.fatal} 项否决级问题，必须整改后重新提交`;
+      ? `本次规则检查未发现否决项，有 ${stats.serious} 项重大问题需整改；本次送审 ${scopeLabel} 评分预估 ${scopeScore}`
+      : `本次规则检查未发现否决项（${stats.total} 项提示/一般问题）；本次送审 ${scopeLabel} 评分预估 ${scopeScore}`
+    : `存在 ${stats.fatal} 项疑似否决风险，请结合招标条款和原件逐项核实`;
 
   return {
     ok: true,

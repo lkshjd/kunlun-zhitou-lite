@@ -1,39 +1,8 @@
-import {read,save,projectUUID,type Fields} from './records';
+import {fillBidder} from './nativeBridge';
+import {profileFor,read,save,projectUUID,type Fields} from './records';
 import {outline,runTask,responses} from './tasks';
 import {fixedFlow,formattedBody,layout,materials} from './localMaterials';
 import {selectionPlan,selectedMaterials} from './selection';
-import type {StudioState} from '../types/studio';
-import type {Chapter,ChapterEdit} from '../types/technical';
-
-// The original store has one active technical document per project. Never replace
-// a different document, or a revision edited in the original chapter workspace.
-export async function syncChapters(project:number,data:Fields,old:Fields|undefined,state:StudioState){
-  const uuid=projectUUID(project);
-  if(!uuid||!data.out||state.tender.text!==data.tender)return;
-  if(state.technical&&state.revisions.technical!==old?.nativeRevision)return;
-  if(old?.out===data.out&&old?.nativeRevision)return;
-  const api=window.yibiao!.technical;
-  const sections:{title:string;level:number;lines:string[]}[]=[];
-  for(const line of String(data.out).split('\n')){
-    const h=/^(#{1,6})\s+(.+)$/.exec(line);
-    if(h&&h[2].trim())sections.push({level:h[1].length,title:h[2].trim(),lines:[]});
-    else if(line.trim()||sections.length){
-      if(!sections.length)sections.push({title:'技术方案',level:1,lines:[]});
-      sections.at(-1)!.lines.push(line);
-    }
-  }
-  if(!sections.length)return;
-  const chapters:Chapter[]=[],edits:ChapterEdit[]=[];
-  for(const [i,s] of sections.entries()){
-    const id=state.technical?.chapters[i]?.id||crypto.randomUUID();
-    const chapter:Chapter={id,title:s.title,level:s.level,mode:'manual',strength:'exact',reference:''};
-    chapters.push(chapter);
-    const bytes=await api.create(chapter,s.lines.join('\n'));
-    edits.push({id,bytes});
-  }
-  const next=await api.save(uuid,{chapters,documents:{},clauses:state.technical?.clauses||[],analysis:data.analysis?.text||'',preferences:state.technical?.preferences},state.revisions,edits);
-  data.nativeRevision=next.revisions.technical;
-}
 
 export async function smartPlan(p:Fields){
   const doc=await read({id:p.doc}),d=doc.data;
@@ -81,13 +50,12 @@ export async function automaticDraft(p:Fields){
   if(doc.rev!==p.rev)throw Error('项目版本已变化，请重新打开方案。');
   const d=doc.data;
   const form=await outline({...d,useAI:false},true);
+  const {facts}=await profileFor(doc.project);
   const chapters=form.chapters.map((c,i)=>{
     const choice=p.writing?.[i],manual=choice&&['manual','history'].includes(choice.mode);
     const model=p.useAI&&!p.skipAI?.includes(i)&&/其他资料|方案|说明|措施|计划|组织|服务内容|大纲/.test(c.title);
-    const body=String(manual?choice.text:c.body||'')
-      .replace(/________（项目名称）/g,doc.name).replace(/投标人(名称)?：________/g,'投标人：'+d.company)
-      .replace(/日期：________/g,'日期：'+(d.signDate||'________'));
-    return {...c,body,mode:model?'free':'manual',hint:choice?.mode==='light'?'只整理原文，保留事实和数字。':choice?.mode==='full'?'根据招文展开说明并注明依据。':c.hint};
+    const body=manual?String(choice.text||''):fillBidder(String(c.body||''),{...d,name:doc.name},facts);
+    return {...c,body,manual,mode:model?'free':'manual',hint:choice?.mode==='light'?'只整理原文，保留事实和数字。':choice?.mode==='full'?'根据招文展开说明并注明依据。':c.hint};
   });
   const result=await runTask({...d,chapters,project:doc.project,mode:'商务标',useAI:!!p.useAI});
   const {text,uploads,report,evidence}=await selectedMaterials(doc,p);

@@ -1,21 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Workbench, nativePages, routePage } from './workbench/Workbench';
-import { ActivityLogIcon, ArchiveIcon, BackpackIcon, FileTextIcon, GearIcon, IdCardIcon, Pencil2Icon, ReaderIcon, TableIcon } from '@radix-ui/react-icons';
-import logo from '../assets/icon_256.png';
-import Library from './features/library/Library';
-import RegistryPage from './features/registry/RegistryPage';
-import Studio from './features/studio/Studio';
-import History from './features/studio/History';
-import NativeReview, { type ReviewTaskStatus } from './features/native-review/NativeReview';
-import { Settings } from './app/Settings';
+import type { ReviewTaskStatus } from './features/native-review/NativeReview';
 import TaskConsole, { type ReviewConsoleSnapshot, type TaskProgressEntry } from './app/TaskConsole';
 import type { StudioActivity, StudioMode, StudioProject, StudioRunning } from './types/studio';
 
-const sections = [
-  ['business', '商务标装配', BackpackIcon], ['technical', '技术标编制', Pencil2Icon],
-  ['library', '资信与方案库', FileTextIcon], ['registry', '常驻台账', TableIcon],
-  ['review', '标书审核', ReaderIcon], ['history', '历史项目', ArchiveIcon], ['settings', '模型设置', GearIcon],
-] as const;
+const Library = lazy(() => import('./features/library/Library'));
+const RegistryPage = lazy(() => import('./features/registry/RegistryPage'));
+const Studio = lazy(() => import('./features/studio/Studio'));
+const History = lazy(() => import('./features/studio/History'));
+const NativeReview = lazy(() => import('./features/native-review/NativeReview'));
+const Settings = lazy(() => import('./app/Settings').then(module => ({ default: module.Settings })));
+
 const idleActivity: StudioActivity = { running: [], dirty: [] };
 const cleanText = (value: string) => value.replace(/codex/gi, '智能引擎');
 
@@ -55,7 +50,7 @@ export default function App() {
     return () => window.removeEventListener('kunlun:ready', ready);
   }, []);
   const section = nativePages[page];
-  const [mounted, setMounted] = useState({ business: false, technical: false });
+  const [mounted, setMounted] = useState({ business: false, technical: false, review: false });
   const [business, setBusiness] = useState(idleActivity);
   const [technical, setTechnical] = useState(idleActivity);
   const [backend, setBackend] = useState<StudioRunning>({ business: [], technical: [] });
@@ -70,6 +65,12 @@ export default function App() {
   knownProjectIdsRef.current = new Set(projects.map(project => project.id));
 
   const showingReview = section === 'review';
+  // Keep an opened editor or review alive when switching tools, without mounting it at startup.
+  useEffect(() => {
+    if (section === 'review' || section === 'business' || section === 'technical') {
+      setMounted(prev => prev[section] ? prev : { ...prev, [section]: true });
+    }
+  }, [section]);
   const onBusinessActivity = useCallback((status: StudioActivity) => setBusiness(status), []);
   const onTechnicalActivity = useCallback((status: StudioActivity) => setTechnical(status), []);
   const onReviewStatusChange = useCallback((next: ReviewTaskStatus) => {
@@ -168,7 +169,6 @@ export default function App() {
   }, [business.dirty, refreshProjects, running.business, running.technical, technical.dirty]);
 
   const inspectProject = useCallback((mode: StudioMode, projectId: string) => {
-    setMounted(prev => prev[mode] ? prev : { ...prev, [mode]: true });
     navigate(mode === 'business' ? '商务标' : '技术方案');
     setFocusTarget(prev => ({ mode, projectId, seq: (prev?.seq ?? 0) + 1 }));
     setConsoleOpen(false);
@@ -186,50 +186,21 @@ export default function App() {
     setConsoleOpen(false);
   }, []);
 
-  async function openProfile() {
+  async function openProfile(projectId?:string|null) {
     setProfileError(false);
-    try { await window.yibiao!.bidderProfile.open({ reason: 'manual' }); }
+    try { await window.yibiao!.bidderProfile.open(projectId===undefined ? {reason:'manual'} : {projectId,reason:'manual'}); }
     catch { setProfileError(true); }
   }
 
   return <>
-    <Workbench page={page} navigate={navigate} projects={projects} refresh={refreshProjects}
+    <Workbench page={page} navigate={navigate} refresh={refreshProjects}
       open={inspectProject} consoleOpen={() => setConsoleOpen(true)} profile={openProfile}
-      running={running} dirty={{business: business.dirty, technical: technical.dirty}} total={totalRunning}>
-    <div className="app-shell">
-    <header className="app-header">
-      <div className="app-brand"><img width="32" height="32" src={logo} alt="" /><strong>昆仑智投</strong><small>本地工具</small></div>
-      <nav aria-label="主导航" className="app-tabs">
-        {sections.map(([id, label, Icon]) => {
-          const count = id === 'business' || id === 'technical' ? running[id].length :
-            id === 'review' && section !== id && reviewState.running ? 1 : 0;
-          const dirty = id === 'business' ? business.dirty.length : id === 'technical' ? technical.dirty.length : 0;
-          const caption = label + (count > 1 ? ' · ' + count + ' 项运行中' : count ? ' · 运行中' : dirty ? ' · 未保存' : '');
-          return <button key={id} type="button" data-section={id} title={caption}
-            aria-label={caption} aria-current={section === id ? 'page' : undefined} onClick={() => {
-              if (id === 'business' || id === 'technical') setMounted(prev => ({ ...prev, [id]: true }));
-              const target = Object.keys(nativePages).find(key => nativePages[key] === id);
-              if (target) navigate(target);
-            }}>
-            <Icon aria-hidden/><span>{caption}</span>
-          </button>;
-        })}
-      </nav>
-      <div className="app-header-actions">
-        <button className="app-console" type="button" data-running={totalRunning > 0 || undefined}
-          aria-expanded={consoleOpen} title={totalRunning > 0 ? `任务控制台 · ${totalRunning} 项运行中` : '任务控制台'}
-          aria-label={totalRunning > 0 ? `任务控制台，${totalRunning} 项运行中` : '任务控制台'}
-          onClick={() => setConsoleOpen(value => !value)}>
-          {totalRunning > 0 ? <span className="app-console-dot" aria-hidden /> : <ActivityLogIcon aria-hidden />}
-          <span>{totalRunning > 0 ? `任务控制台 · ${totalRunning}` : '任务控制台'}</span>
-        </button>
-        {window.yibiao?.bidderProfile && <button className="app-profile" type="button" title="投标人资料 (Ctrl+Shift+B)" aria-label="投标人资料" onClick={openProfile}><IdCardIcon aria-hidden/><span>投标人资料</span></button>}
-      </div>
-    </header>
+      total={totalRunning}>
+    <Suspense fallback={<div role="status">正在打开工具…</div>}>
     {profileError && <div role="alert">无法打开投标人资料，请重试。<button onClick={()=>setProfileError(false)}>关闭</button></div>}
     <main className="main-area" hidden={!showingReview} style={showingReview ? undefined : { display: 'none' }}>
       <section className="content-shell" data-section="review" aria-label="主内容">
-        {desktopReady && <NativeReview onStatusChange={onReviewStatusChange} />}
+        {desktopReady && mounted.review && <NativeReview onStatusChange={onReviewStatusChange} />}
       </section>
     </main>
     {(['business', 'technical'] as const).map(mode => mounted[mode] && (
@@ -244,7 +215,7 @@ export default function App() {
     {section && !showingReview && section !== 'business' && section !== 'technical' && <main className="main-area"><section className="content-shell" data-section={section} aria-label="主内容">
       {section === 'library' ? <Library /> : section === 'registry' ? <RegistryPage /> : section === 'settings' ? <Settings /> : <History />}
     </section></main>}
-    </div>
+    </Suspense>
     </Workbench>
     <TaskConsole
       open={consoleOpen}

@@ -24,7 +24,7 @@ function matches(row: RegistryRow, term: string) {
   return text.includes(term);
 }
 
-export default function RegistryPage() {
+export default function RegistryPage({onStatusChange}:{onStatusChange?:(state:'running'|'idle'|'dirty')=>void}={}) {
   const api = window.yibiao?.registry;
   const [companies, setCompanies] = useState<Pick<Registry, 'id' | 'name'>[]>([]);
   const [book, setBook] = useState<Registry>();
@@ -41,6 +41,8 @@ export default function RegistryPage() {
   const [pendingOnly, setPendingOnly] = useState(false);
   const [columnPage, setColumnPage] = useState(0);
   const [addedColumns, setAddedColumns] = useState<string[]>([]);
+  useEffect(()=>{onStatusChange?.(busy?'running':draft||companyName.trim()||column.trim()?'dirty':'idle')},
+    [busy,draft,companyName,column,onStatusChange]);
   const original = book?.tables[kind] ?? emptyRows;
   const rows = draft ?? original;
   const columns = useMemo(() => {

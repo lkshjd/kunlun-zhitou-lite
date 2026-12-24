@@ -46,3 +46,29 @@ test('report uses the latest finding without auxiliary review files', async () =
     assert.match(xml, /<w:tbl>.*评分项.*待核实.*补充业绩证明/u);
   } finally { await fs.rm(folder, { recursive: true, force: true }); }
 });
+
+test('N07 blocks damaged Chinese before review display and export, allows corrected rows', async () => {
+  const { parseFinding } = require('../electron/services/reviewFindings.cjs');
+  const { readReviewScore } = require('../electron/services/review/score.cjs');
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'kunlun-utf8-'));
+  try {
+    const row = { req_id: 'TECH-06', title: '安全管理', severity: 'scored', status: 'fail',
+      rfp_pages: [1], bid_pages: [2], evidence: '应急处置是否完整？请核对。' };
+    const valid = JSON.stringify(row);
+    const broken = JSON.stringify({ ...row, title: '??????????' });
+    assert.equal(parseFinding(broken), null);
+    assert.equal(parseFinding(valid).title, row.title);
+    const file = path.join(folder, 'findings.jsonl');
+    await fs.writeFile(file, valid + '\n' + broken + '\n');
+    const source = { folder, bid: { name: '样本.docx', pageCount: 2 } };
+    await assert.rejects(loadReport(source), /编码/u);
+    await fs.appendFile(file, valid + '\n');
+    assert.equal((await loadReport(source)).rows[0].title, row.title);
+    const scoreFile = path.join(folder, 'score.json');
+    for (const damaged of [{summary:'????10???40????'}, {items:[{...scoreFixture.items[0], name:'????'}]}]) {
+      await fs.writeFile(scoreFile, JSON.stringify({...scoreFixture,...damaged}));
+      assert.equal(await readReviewScore(scoreFile),null);
+      await assert.rejects(loadReport(source), /编码/u);
+    }
+  } finally { await fs.rm(folder, { recursive: true, force: true }); }
+});

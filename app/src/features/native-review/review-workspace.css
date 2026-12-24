@@ -4,6 +4,7 @@
 
 .native-review-layout { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .native-review-layout > .review-workspace { flex: 1; height: auto; }
+.native-review-layout > .review-model-notice,
 .native-review-layout > .graft-notice { margin: 0; padding: 8px 14px; background: #edf5ff; }
 
 .review-workspace {

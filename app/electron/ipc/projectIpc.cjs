@@ -30,6 +30,7 @@ function registerProjectIpc(provider) {
   });
 
   registerGuarded('project:delete', (_event, id) => {
+    if (provider.isDraftBusy?.()) throw Error('工作台正在迁移或保存，请稍后再删除项目');
     if (provider.isStudioProjectRunning?.(id)) {
       throw new Error('该项目有商务标或技术标任务正在运行，请先停止后再删除');
     }

@@ -132,6 +132,7 @@ export function pagination(p:Fields={}){
   const blocks=inline?nodes:nodes.map((node,i)=>{
     const b=node.cloneNode(true) as HTMLElement;
     if(b instanceof HTMLTableElement){
+      if(b.querySelector('[data-continuation]'))(window as any).layoutPaperRows(b);
       const style=(nodes[i] as any).printStyle||{};
       b.style.setProperty('--table-size',(style.z||(b.rows[0]?.cells.length>=5?12:16))+'px');
       b.style.setProperty('--table-align',style.a||'center');
@@ -140,6 +141,8 @@ export function pagination(p:Fields={}){
     copy.append(b);
     return b;
   });
+  // Restore normal geometry before measuring a previously collapsed empty tail.
+  copy.querySelectorAll('[data-empty-tail]').forEach(node=>node.removeAttribute('data-empty-tail'));
   if(!inline){
     copy.querySelectorAll('.printSplit').forEach(x=>x.remove());
     copy.querySelectorAll<HTMLElement>('[style]').forEach(x=>{
@@ -149,8 +152,18 @@ export function pagination(p:Fields={}){
   }
   try{
     const info=blocks.map(b=>({kind:b.nodeName.toLowerCase(),text:b.textContent||'',flow:!!b.dataset?.flowHeading}));
+    const rowCuts:Record<number,[number,number[][]][]>={};
     const forced=sectionBreaks(info),marks:number[][]=[],toc:Heading[]=[],starts:number[]=[];
     const refs:Record<number,(number|string)[]>={},text:string[][]=[[]];
+    // Trailing paste padding must not create extra sheets. Keep every paragraph
+    // in the editable document, including intentional breaks and image-only pages.
+    let tailStart=blocks.length,emptyTail=blocks.length;
+    while(tailStart>0){
+      const b=blocks[tailStart-1];
+      if(!b.matches('p,div')||info[tailStart-1].text.trim()||b.dataset.pageBreak||b.style.breakBefore==='page'||
+        b.matches('.proofPicture,.contentsLine')||b.querySelector('img,svg,canvas,table,hr,video,object,iframe'))break;
+      tailStart--;
+    }
     let page=1,y=top;
     function next(){page++;text.push([]);y=top}
     const mark=(i:number,row=0,offset=0)=>marks.push([i,row,page,y*.75,offset]);
@@ -158,13 +171,34 @@ export function pagination(p:Fields={}){
       if(!(b instanceof HTMLElement))continue;
       const isTitle=/^H[1-9]$/.test(b.tagName);
       const h=b.getBoundingClientRect().height;
-      const following=blocks[i+1];
+      if(i>=tailStart&&i>0&&(y+h>bottom||blocks[i-1].matches('.proofPicture'))){
+        emptyTail=i;
+        break;
+      }
+      const following=i+1<tailStart?blocks[i+1]:undefined;
       const keep=isTitle||JSON.parse(b.dataset.tenderStyle||'{}').keep;
       const space=keep&&following instanceof HTMLElement?Math.min(64,following.offsetHeight):0;
       const splittable=b.matches('p,div')&&!b.querySelector('img')&&!b.classList.contains('contentsLine')&&h>48;
       if(y>top&&(forced.has(i)||b.dataset.pageBreak||b.style.breakBefore==='page'||b.matches('.proofPicture')||blocks[i-1]?.classList?.contains('proofPicture')))next();
       if(b instanceof HTMLTableElement){
-        const rows=Array.from(b.rows),header=headerCount(b,nodes[i]);
+        const header=headerCount(b,nodes[i]);
+        const room=bottom-top-Array.from(b.rows).slice(0,header).reduce((n,r)=>n+r.getBoundingClientRect().height,0);
+        // Only split simple text rows. Merged cells and images need their own geometry.
+        if(room>100&&!Array.from(b.querySelectorAll<HTMLTableCellElement>('td,th')).some(c=>c.rowSpan!==1||c.colSpan!==1)){
+          Array.from(b.rows).forEach((r,j)=>{
+            if(j<header||r.getBoundingClientRect().height<=room||r.querySelector('img,div,p')||Array.from(r.cells).some(c=>c.textContent?.trim()&&c.querySelector('br:not(:last-child)')))return;
+            const cuts=Array.from(r.cells,cell=>{
+              const prev=cell.style.verticalAlign;
+              cell.style.verticalAlign='top';
+              const offsets=lineBreaks(cell,room-24,room-24).map(c=>c.offset);
+              cell.style.verticalAlign=prev;
+              return offsets;
+            });
+            if(cuts.some(v=>v.length))(rowCuts[i]??=[]).push([j,cuts]);
+          });
+          if(rowCuts[i])(window as any).layoutPaperRows(b,rowCuts[i]);
+        }
+        const rows=Array.from(b.rows);
         const heights=rows.map(r=>r.getBoundingClientRect().height);
         const sum=(start:number,n:number)=>heights.slice(start,start+n).reduce((a,v)=>a+v,0);
         const repeat=sum(0,header);
@@ -173,7 +207,7 @@ export function pagination(p:Fields={}){
           if(y>top&&y+sum(j,group)>bottom&&(!j||j>=header)){next();if(j)y+=repeat}
           if(!j)starts[i]=page;
           mark(i,j);y+=heights[j];
-          text[page-1].push([...r.cells].map(c=>c.innerText).join(' | '));
+          text[page-1].push([...r.cells].map(c=>c.textContent).join(' | '));
         });
         continue;
       }
@@ -190,9 +224,10 @@ export function pagination(p:Fields={}){
     }
     const anchors=sectionEnds(toc,page);
     const plan=attachments(p.items||[],page,anchors);
+    const nodeIndex=new Map(nodes.map((node,i)=>[node,i]));
     nodes.forEach((node,i)=>{
-      const index=nodes.indexOf((node as any).targetHeading);
-      if(index>=0)refs[i]=[plan.positions[starts[index]]];
+      const index=nodeIndex.get((node as any).targetHeading);
+      if(index!==undefined)refs[i]=[plan.positions[starts[index]]];
       if(!(node instanceof HTMLTableElement))return;
       const rows=[...node.rows],first=rows[0];
       if(!first)return;
@@ -207,6 +242,6 @@ export function pagination(p:Fields={}){
         return matches.length===1?+matches[0][0]:'';
       })];
     });
-    return {...plan,anchors,marks,count:page,refs,body:text.map(x=>x.join('\n'))};
+    return {...plan,anchors,marks,rowCuts,emptyTail,count:page,refs,body:text.map(x=>x.join('\n'))};
   }finally{stack.remove()}
 }

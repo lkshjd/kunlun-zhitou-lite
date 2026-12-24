@@ -10,7 +10,8 @@ import FieldTemplatePicker from './FieldTemplatePicker';
 import { baseFields } from './fieldTemplates';
 import './business.css';
 
-type Props = { project: StudioProject; tender: StudioTender; initial?: BusinessResult; hidden?:boolean; onStatusChange?:(status:'idle'|'running'|'dirty')=>void };
+type Props = { project: StudioProject; tender: StudioTender; initial?: BusinessResult; preferredCompany?:string; seed?:{companyId:string;fields:Record<string,string>};
+  submit?:(input:BusinessInput)=>Promise<BusinessResult>; hidden?:boolean; onStatusChange?:(status:'idle'|'running'|'dirty')=>void };
 type Person = BusinessResult['people'][number];
 const columns = ['标段名称', '含税金额', '税率', '不含税价', '增值税税额'];
 const retryOptions: Record<BusinessRetryFrom, string> = {
@@ -219,10 +220,10 @@ export default function BusinessPage(props: Props) {
   return <Assembly key={JSON.stringify([props.project.id, props.tender.name, props.tender.text])} {...props} />;
 }
 
-function Assembly({ project, tender, initial, hidden, onStatusChange }: Props) {
+function Assembly({ project, tender, initial, preferredCompany, seed, submit, hidden, onStatusChange }: Props) {
   const api = window.yibiao!;
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>();
-  const [companyId, setCompanyId] = useState(initial?.companyId ?? '');
+  const [companyId, setCompanyId] = useState(initial?.companyId ?? seed?.companyId ?? '');
   const [checkpoint, setCheckpoint] = useState<BusinessCheckpointInfo>();
   const [restoringTemplates, setRestoringTemplates] = useState(true);
   const [retryFrom, setRetryFrom] = useState<BusinessRetryFrom>('smart');
@@ -230,7 +231,7 @@ function Assembly({ project, tender, initial, hidden, onStatusChange }: Props) {
   const [deadline, setDeadline] = useState(initial?.deadline ?? '');
   const [supplementDir, setSupplementDir] = useState(initial?.supplementDir ?? '');
   const [formatDocx, setFormatDocx] = useState(initial?.formatDocx ?? '');
-  const [fields, setFields] = useState(initial?.fields ?? {});
+  const [fields, setFields] = useState({...seed?.fields,...initial?.fields});
   const [extra, setExtra] = useState(() => Object.keys(fields).filter(key => !baseFields.includes(key)));
   const [fieldName, setFieldName] = useState('');
   const [quote, setQuote] = useState<Record<string, string>[]>(initial?.quote ?? []);
@@ -246,12 +247,12 @@ function Assembly({ project, tender, initial, hidden, onStatusChange }: Props) {
   const options = useRef<HTMLDetailsElement>(null);
   const page = useRef<HTMLElement>(null);
   const busy = phase !== 'idle';
-  const defaultCompany = companies?.length === 1 ? companies[0].id : '';
+  const defaultCompany = !preferredCompany && companies?.length === 1 ? companies[0].id : '';
   const draft = JSON.stringify([companyId || defaultCompany, deadline, supplementDir, formatDocx, fields, quote,
     people.map(person => person.id), stylePreset]);
   const [submitted, setSubmitted] = useState<string>();
-  const dirty = draft !== (submitted ?? JSON.stringify([initial?.companyId || defaultCompany, initial?.deadline ?? '',
-    initial?.supplementDir ?? '', initial?.formatDocx ?? '', initial?.fields ?? {}, initial?.quote ?? [], initial?.people.map(person => person.id) ?? [], undefined]));
+  const dirty = draft !== (submitted ?? JSON.stringify([initial?.companyId || seed?.companyId || defaultCompany, initial?.deadline ?? '',
+    initial?.supplementDir ?? '', initial?.formatDocx ?? '', {...seed?.fields,...initial?.fields}, initial?.quote ?? [], initial?.people.map(person => person.id) ?? [], undefined]));
   const templates = checkpoint?.bundle;
   const hasCheckpoint = !!templates && !!checkpoint?.stages.length;
   const canRetryAssembly = !!checkpoint?.stages.includes('codex-plan');
@@ -272,11 +273,11 @@ function Assembly({ project, tender, initial, hidden, onStatusChange }: Props) {
       setCompanies(list);
       setCompanyId(current => {
         if (list.some(item => item.id === current)) return current;
-        return !current && list.length === 1 ? list[0].id : '';
+        return !preferredCompany && !current && list.length === 1 ? list[0].id : '';
       });
     }).catch(reason => { if (active) setError(`无法读取公司台账：${message(reason)}`); });
     return () => { active = false; };
-  }, [api]);
+  }, [api,preferredCompany]);
 
   useEffect(() => api.business.onProgress(state => {
     if (state.projectId !== project.id || !receivingProgress.current) return;
@@ -354,7 +355,7 @@ function Assembly({ project, tender, initial, hidden, onStatusChange }: Props) {
         fields: Object.fromEntries(Object.entries(fields).filter(([, value]) => value.trim())),
         order: people.map(person => person.id), quote: quote.filter(row => Object.values(row).some(value => value.trim())),
       };
-      const next = await api.business.run(input);
+      const next = await (submit ? submit(input) : api.business.run(input));
       setResult(next);
       setPeople(next.people);
       setSubmitted(JSON.stringify([companyId, deadline, supplementDir, formatDocx, fields, quote, next.people.map(person => person.id), stylePreset]));
@@ -426,12 +427,15 @@ function Assembly({ project, tender, initial, hidden, onStatusChange }: Props) {
       send={message => window.yibiao!.business.steer(project.id, message)} quickLabel="立即收口出稿"
       quickPrompt="停止继续探库和翻查，立即基于当前已核验的原件写出 assembly_plan.json 并完成装配交付，未齐材料记入 exceptions。" />}
     {error && <div role="alert">{error}</div>}
+    {preferredCompany&&companies&&!companyId&&!companies.some(c=>c.name===preferredCompany)&&
+      <div role="status">台账中没有与「{preferredCompany}」同名的公司，请核对投标主体后选择。</div>}
     <fieldset className="biz-setup" disabled={busy} aria-label="装配设置">
       <div className="biz-settings">
         <h3><MixerHorizontalIcon aria-hidden />投标信息</h3>
         <label className="biz-company">投标公司<select value={companyId} title={companies?.find(item => item.id === companyId)?.name} onChange={event => {
           setCompanyId(event.target.value);
-          setResult(undefined); setPeople([]); setFields({}); setExtra([]); setQuote([]); setFieldName(''); setError('');
+          const fresh=event.target.value===seed?.companyId?seed.fields:{};
+          setResult(undefined); setPeople([]); setFields(fresh); setExtra(Object.keys(fresh).filter(key=>!baseFields.includes(key))); setQuote([]); setFieldName(''); setError('');
         }}>
           <option value="">{companies ? companies.length ? '请选择公司' : '请先在台账中添加公司' : '正在读取台账…'}</option>
           {companies?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}

@@ -1,3 +1,4 @@
+const { encodingDamaged } = require('./review/encoding.cjs');
 const { watch } = require('node:fs');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -31,7 +32,7 @@ function parseFinding(line) {
     row = JSON.parse(line.replace(/^\uFEFF/u, ''));
     evidence = formatEvidence(row?.evidence);
   } catch { return null; }
-  if (!row || typeof row.req_id !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N}_.:()（）-]{0,79}$/u.test(row.req_id) ||
+  if (!row || encodingDamaged(row) || typeof row.req_id !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N}_.:()（）-]{0,79}$/u.test(row.req_id) ||
       !severities.has(row.severity) || !statuses.has(row.status) || !(row.rfp_refs === undefined ? pagesValid(row.rfp_pages) : validRefs(row.rfp_refs, 'rfp')) ||
       !(row.bid_refs === undefined ? pagesValid(row.bid_pages) : validRefs(row.bid_refs, 'bid')) || !evidence) return null;
   const image = typeof row.image_path === 'string' ? row.image_path.replaceAll('\\', '/').replace(/^\.\//u, '') : '';

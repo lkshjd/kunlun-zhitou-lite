@@ -4,9 +4,9 @@ import type { ReviewDecision, ReviewFinding, ReviewRule, ReviewScore } from '../
 const newItem = () => ({ id: crypto.randomUUID(), name: '', prompt: '' });
 const errorText = (error: unknown) => error instanceof Error ? error.message : '操作未完成，请重试。';
 
-export function useReviewRules() {
+export function useReviewRules(initial?:string[]) {
   const [rules, setRules] = useState<ReviewRule[]>([]);
-  const [checked, setChecked] = useState<string[]>([]);
+  const [checked, setChecked] = useState<string[]>(initial||[]);
   const [draft, setDraft] = useState<ReviewRule | null>(null);
   const [deleting, setDeleting] = useState('');
   const [pending, setPending] = useState(true);
@@ -44,7 +44,7 @@ export function useReviewRules() {
     const toggleGroup = (keys: string[], all: boolean) => setChecked(previous => all
       ? previous.filter(key => !keys.includes(key)) : [...new Set([...previous, ...keys])]);
     return <div className="review-rules">
-      <details className="review-library">
+      <details className="review-library" open={initial ? true : undefined}>
       <summary>审核规则库　已选 {selected.length} 项</summary>
       <fieldset disabled={busy || pending}>
         {error && <p role="alert">{error}</p>}
@@ -105,7 +105,8 @@ export function useReviewRules() {
       </fieldset>}
     </div>;
   }
-  return { list: rules, prompt, panel };
+  const selectedKeys=rules.flatMap(rule=>rule.items.map(item=>JSON.stringify([rule.id,item.id]))).filter(key=>checked.includes(key));
+  return { list: rules, prompt, panel, selectedKeys, pending, editing:!!draft, error };
 }
 
 export function DecisionEditor({ row, decision, onChange, busy }: {

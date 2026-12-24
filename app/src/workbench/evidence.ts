@@ -1,3 +1,4 @@
+import {indexPage} from './nativeBridge';
 import {read,readValue,put,save,type Fields} from './records';
 import {registry} from './catalogApi';
 import {scope} from './knowledgeApi';
@@ -77,8 +78,8 @@ export async function indexPdf(name:string,ids:number[],pages?:number[]){
     const list=pages||Array.from({length:meta.page_count||1},(_,i)=>i+1);
     for(const n of list){
       if(n<1||n>(meta.page_count||1))throw Error('请核对原件页数。');
-      const page=await api.render(id,n);
-      const data=Uint8Array.from(atob(page.data.split(',').pop()!),c=>c.charCodeAt(0));
+      const page=await indexPage(api,id,n,true,meta);
+      const data=Uint8Array.from(atob(page.jpeg),c=>c.charCodeAt(0));
       const image=data[0]===137?await pdf.embedPng(data):await pdf.embedJpg(data);
       const size=image.scale(595/image.width);
       pdf.addPage([size.width,size.height]).drawImage(image,{x:0,y:0,...size});

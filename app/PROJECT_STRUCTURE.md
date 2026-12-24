@@ -11,13 +11,14 @@ app/
 │   │   ├── export/                    样式预设与 Word 样式处理
 │   │   ├── review/、search/           审核会话、证据预览、语义检索进程
 │   │   └── business/、technical/      商务装配、技术标 Agent 和原生 Word 章节
-│   └── utils/                         路径、日志、图片和 DOM 兼容层
+│   └── utils/                         工作区路径和 DOM 兼容层
 ├── src/                               React/TypeScript 门户、模型设置和审核工作区
+│   ├── workbench/                     工作台入口、页面路由、文档存储及前端分页
 │   ├── features/native-review/         审核、预览、语义检索与报告导出
 │   ├── features/studio/、business/、technical/  项目、历史只读、商务标及技术标
 │   ├── features/library/、registry/、export/    虚拟目录、常驻台账、个人样式
 │   ├── shared/、styles/、types/        上游公共组件、样式与实际桥接类型
-├── public/legacy/                     原发行资产，不再作为桌面入口
+├── public/desk/                       工作台页面、编辑器和审核交互
 ├── dist/                              Vite 生产构建
 │   └── assets/                        前端 JS 与样式
 ├── assets/                            应用图标及静态文件

@@ -11,6 +11,13 @@ app.setPath('userData', profile);
 app.disableHardwareAcceleration();
 
 const project = { id: 'project-1', updatedAt:new Date().toISOString(), name: '示例项目' };
+ipcMain.handle('bidder-profile:load', (_,p) => ({projectId:p.projectId,profile:{facts:{}}}));
+ipcMain.handle('workbench:store', (_,op) => {
+  if(op==='list')return [];
+  if(op==='migrated')return true;
+  if(op==='prefRead'||op==='binding')return undefined;
+  throw Error('Unexpected storage operation '+op);
+});
 ipcMain.handle('studio:runningStatus', () => ({business:[], technical:[]}));
 ipcMain.handle('doc-index:health', () => ({available:false}));
 ipcMain.handle('config:load', () => ({}));
@@ -71,8 +78,8 @@ async function run() {
     await win.loadFile(path.join(dist, 'index.html'));
     await until(evaluate, "!!document.querySelector('#bidTable')");
     await evaluate("desktopDesk.open('原件审核')");
-    await until(evaluate, "!!document.querySelector('.native-root:not([hidden]) nav button[data-section=business]')");
-    await evaluate("document.querySelector('nav button[data-section=business]').click()");
+    await until(evaluate, "!!document.querySelector('.native-root:not([hidden]) .tool-switch')");
+    await evaluate("{const s=document.querySelector('.tool-switch');s.value='商务标';s.dispatchEvent(new Event('change',{bubbles:true}));}");
     await until(evaluate, "!!document.querySelector('.biz-retry option[value=evidence]')");
 
     assert.equal(await evaluate("document.querySelector('.biz-volumes li').textContent"), '第一册.docx');

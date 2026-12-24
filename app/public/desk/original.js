@@ -143,7 +143,14 @@ const Original=(()=>{
    find('[name=num]').value=data.page
    find('.ovCount').textContent='/ '+data.total
    find('.ovMatch').textContent=query?(data.hits.length?data.hits.indexOf(data.page)+1+' / '+data.hits.length+' 页':'无匹配'):''
-   canvas.innerHTML=`<div class="ovPaper" style="width:${zoom*100}%"><img alt="${e(file.name)} 第 ${data.page} 页" src="data:image/jpeg;base64,${data.jpeg}">${data.marks.map(([x,y,w,h])=>`<mark style="left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%"></mark>`).join('')}</div>`
+   if(data.word){
+    find('.ovCount').textContent='/ '+data.total+' 块'
+    find('.ovMatch').textContent=query?'当前片段匹配 '+data.hits.length+' 处':''
+    DeskTools.wordBlocks(canvas,data)
+    status('Word 内容块 · 版式和分页请核对下载原件')
+    return
+   }
+   canvas.innerHTML=`<div class="ovPaper" style="width:${zoom*100}%"><img alt="${e(file.name)} 第 ${data.page} 页" src="data:${data.mime||'image/jpeg'};base64,${data.jpeg}">${data.marks.map(([x,y,w,h])=>`<mark style="left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%"></mark>`).join('')}</div>`
    canvas.scrollTo(0,0)
    const img=find('img')
    img.decode().then(()=>{
@@ -154,7 +161,7 @@ const Original=(()=>{
    }).catch(()=>{})
    img.ondblclick=()=>scale(zoom===1 ? .5 : 0)
    if(data.marks.length)img.decode().then(()=>{if(valid())find('mark')?.scrollIntoView({block:'center',inline:'nearest'})}).catch(()=>{})
-   status(query&&!data.hits.length?'未找到可检索的文字，扫描件请直接翻页核对。':data.converted?'Office 版式预览 · 字体和分页以下载的原件为准':'')
+   status(data.thumbnail?'高清原件不可用，当前为缩略图，仅供预览。':query&&!data.hits.length?'未找到可检索的文字，扫描件请直接翻页核对。':data.converted?'Office 版式预览 · 字体和分页以下载的原件为准':'')
   }catch(err){
    if(!valid())return
    canvas.innerHTML=empty(err.message)+'<div class="ovRetry">'+btn('重新加载','Original.retry()','refresh-cw')+'</div>'
@@ -169,6 +176,8 @@ const Original=(()=>{
  function expand(){pane.classList.toggle('expanded')}
  function insert(){
   if(!page||!$('writer'))return
+  if(page.word)return status('Word 内容块不能作为原件图片插入。')
+  if(page.thumbnail)return status('缩略图不能插入正文，请重新加载高清原件。')
   if(!confirm('将当前页图片插入正文？保存后，受邀项目成员可以查看和导出本页。'))return
   if(!Paper.insertPhoto(page.jpeg,file.name+' · 第 '+page.page+' 页'))return status('当前正文不可编辑，请切换到编辑模式。')
   status('已插入第 '+page.page+' 页')

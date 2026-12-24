@@ -211,7 +211,7 @@ function syncTenderTitle(reload=false){
  const choices=projects.length?projects:lots
  const suggested=choices.length===1?choices[0]:''
  if(reload&&!s.titleEdited){
-  s.title=suggested
+  s.title=suggested||(s.project===project&&active()?.name)||''
   field.value=s.title
   s.d.detectedTitle=s.title
  }
@@ -247,14 +247,15 @@ function showProofBody(d,rich){
 }
 async function startStudio(mode,doc={},role='',preview=''){
  const seq=serial,d=doc.data||{}
- const [proj,companies]=await Promise.all([project?api('read',{id:project}):{data:{}},api('browse',{type:'e'})])
+ const [proj,companies,profile]=await Promise.all([project?api('read',{id:project}):{data:{}},api('browse',{type:'e'}),
+  mode==='商务标'?api('bidder/profile',{project}).catch(()=>null):null])
  if(seq!==serial)return
  selectedChapter=0;formUndo=[];formRedo=[]
  const title=doc.name||active()?.name||''
  const tender=d.tender??proj.data.tender??''
  const source=tender&&tender===proj.data.tender&&!d.tenderVersion?fileInfo(proj.data,'tender'):fileInfo(d,'tender')
  studio={mode,id:doc.id||0,rev:doc.rev||0,project,title,companies:companies.items.map(x=>x.name),step:d.out?4:d.step||1,
-  d:{...d,mode,role:role||d.role||'',tender,tenderName:source.name||d.tenderName,tenderVersion:source.version,bid:d.bid||'',question:d.question??proj.data.facts??'',out:d.out||'',dept:d.dept||'',author:d.author||'项目负责人',company:d.company||companies.items[0]?.name||'',chapters:d.chapters?.length?d.chapters:(d.out||d.outline?(d.outline||S.plans[mode].split('|').join('\n')).split('\n').filter(Boolean).map(title=>({title,level:1,ids:[]})):[]),analysis:d.analysis||{},pins:d.pins||[...pins()]}}
+  d:{...d,mode,role:role||d.role||'',tender,tenderName:source.name||d.tenderName,tenderVersion:source.version,bid:d.bid||'',question:d.question??proj.data.facts??'',out:d.out||'',dept:d.dept||'',author:d.author||'项目负责人',company:d.company||profile?.facts?.bidder_name||companies.items[0]?.name||'',chapters:d.chapters?.length?d.chapters:(d.out||d.outline?(d.outline||S.plans[mode].split('|').join('\n')).split('\n').filter(Boolean).map(title=>({title,level:1,ids:[]})):[]),analysis:d.analysis||{},pins:d.pins||[...pins()]}}
  if(mode==="商务标"){
   restoreFormOutline(studio.d)
   const data=studio.d,items=data.supplements?.flow||[]
@@ -288,8 +289,8 @@ function drawStep(){
  const save=btn('保存','saveStudio()','save','btn compact')
  const historyBtn=id?btn('历史版本','studioVersions()','history','compact'):''
  const share=project?btn('共同编辑','shareStudio()','users-round','compact'):''
- main.innerHTML=`<div class="stepBar">${back}${tag(bidLabel(mode))}${step===4?`<b class="grow ellipsis">${e(title)}</b>${historyBtn}<small id="savedMark">${dirty?'未保存':'已保存'}</small><small id="wc"></small>${btn('编写目录','toStep(3)','panel-left','compact')+btn('送审','reviewStudio()','shield-check','compact')+share+save+(commercial()?btn('选材核对','openEvidence()','file-search','compact')+btn(!d.book&&d.supplements?.flow?.length?'导出 Word':'正文 Word','studioExport()','','btn compact')+btn('组卷与补件','Volume.open()','paperclip','primary compact'):btn('格式导出','studioExport()','download','primary compact'))}`:`<div class="steps">${steps}</div>`}</div>
- <div id="stepContent"></div>${step<4?`<footer class="stepFoot">${step>1?btn('上一步','toStep('+(step-1)+')')+(commercial()?'':btn('参考资料','pickChapter(-1)','paperclip','compact')):''}<small id="savedMark">${dirty?'未保存':id?'已保存':''}</small><span class="grow"></span>${commercial()&&step===3?(d.formatKind==='supervision-10'?'<label class="row">报价（元）<input type="number" step="1" min="1" data-key="price" onchange="studio.d.price=this.value;markDirty()" value="'+e(d.price)+'"></label>':'')+'<label class="row">落款日期<input type="date" data-key="signDate" onchange="studio.d.signDate=this.value;markDirty()" value="'+e(d.signDate)+'"></label>':''}${commercial()&&step===3?btn('选材核对','openEvidence()','file-search','compact'):''}${(step===3||step===2&&!commercial())?'<label class="chk modelSwitch" title="启用后，生成时会发送招文和选定素材给配置的模型"><input type="checkbox" onchange="studio.ai=this.checked;if(studio.step===3)Chapters.draw()" '+((studio.ai?'checked ':'')+(cfg.model?'':'disabled'))+'>启用模型</label>':''}${d.out?btn('返回现有正文','toStep(4)'):''}${save+(auto?btn('解析并匹配材料','AutoBid.prepare()','sparkles','primary'):btn(['','下一步','生成目录',d.out?'重新编写正文':'编写正文'][step],'advance()','','primary'))}</footer>`:''}`
+ main.innerHTML=`<div class="stepBar">${back}${tag(bidLabel(mode))}${commercial()?btn('原生装配','DeskTools.business()','layers','btn compact'):'<button type="button" data-native-tech class="btn compact" onclick="DeskTools.technical()">技术标工具</button>'}${step===4?`<b class="grow ellipsis">${e(title)}</b>${historyBtn}<small id="savedMark">${dirty?'未保存':'已保存'}</small><small id="wc"></small>${btn('编写目录','toStep(3)','panel-left','compact')+(commercial()?btn('送审','reviewStudio()','shield-check','compact'):btn('文字送审','reviewStudio(true)','shield-check','compact')+btn('PDF 送审','reviewStudio()','','compact'))+share+save+(commercial()?btn('选材核对','openEvidence()','file-search','compact')+btn(!d.book&&d.supplements?.flow?.length?'导出 Word':'正文 Word','studioExport()','','btn compact')+btn('组卷与补件','Volume.open()','paperclip','primary compact'):btn('原生导出','DeskTools.exportNative()','download','primary compact')+btn('格式导出','studioExport()','','btn compact'))}`:`<div class="steps">${steps}</div>`}</div>
+ <div id="stepContent"></div>${step<4?`<footer class="stepFoot">${step>1?btn('上一步','toStep('+(step-1)+')')+(commercial()?'':btn('参考资料','pickChapter(-1)','paperclip','compact')):''}<small id="savedMark">${dirty?'未保存':id?'已保存':''}</small><span class="grow"></span>${commercial()&&step===3?(d.formatKind==='supervision-10'?'<label class="row">报价（元）<input type="number" step="1" min="1" data-key="price" onchange="studio.d.price=this.value;markDirty()" value="'+e(d.price)+'"></label>':'')+'<label class="row">落款日期<input type="date" data-key="signDate" onchange="studio.d.signDate=this.value;markDirty()" value="'+e(d.signDate)+'"></label>':''}${commercial()&&step===3?btn('选材核对','openEvidence()','file-search','compact'):''}${(step===3||step===2&&!commercial())?'<label class="chk modelSwitch" title="启用后，生成时会发送招文和选定素材给配置的模型"><input type="checkbox" onchange="studio.ai=this.checked;if(studio.step===3)Chapters.draw()" '+((studio.ai?'checked ':'')+(modelConfigured()?'':'disabled'))+'>启用模型</label>':''}${d.out?btn('返回现有正文','toStep(4)'):''}${save+(auto?btn('解析并匹配材料','AutoBid.prepare()','sparkles','primary'):btn(['','下一步','生成目录',d.out?'重新编写正文':'编写正文'][step],'advance()','','primary'))}</footer>`:''}`
  if(step===4){
   const bar=main.querySelector('.stepBar')
   bar.querySelector('b').title='双击进入本地'+(commercial()?'装配':'章节编辑器')
@@ -310,6 +311,7 @@ function drawStep(){
   }
   bar.querySelector('b').after(more)
  }
+ if(!commercial())DeskTools.syncHint(studio)
  const body=$('stepContent')
  body.oninput=ev=>{if(ev.target.matches('[data-key]')){let k=ev.target.dataset.key;if(k==='title'){
    studio.title=ev.target.value
@@ -348,8 +350,10 @@ function drawStep(){
    ${auto?AutoBid.setup(d):''}
    ${!commercial()?`<h3>技术标编写策略</h3><div class="fields"><div><label>目录编写方式</label><select data-key="outlineMode">${[['free','自由生成'],['aligned','对齐评分项'],['manual','手动创建']].map(([k,t])=>'<option value="'+k+'" '+(d.outlineMode===k?'selected':'')+'>'+t+'</option>').join('')}</select></div>
     <div><label>投标文件篇幅（页）</label><input type="number" min="0" max="4000" data-key="targetPages" placeholder="0 为自由篇幅，招文上限优先" value="${e(d.targetPages)}"></div>
+    <div><label>页数上限</label><input type="number" min="1" max="4000" data-key="maxPages" placeholder="按招文要求填写" value="${e(d.maxPages)}"></div>
+    <div><label>写作篇幅</label><select data-key="length">${['concise','standard','detailed'].map((k,i)=>'<option value="'+k+'" '+((d.length||'standard')===k?'selected':'')+'>'+['精简','标准','详尽'][i]+'</option>').join('')}</select></div>
     <div><label>解析范围</label><select data-key="analysisMode"><option value="key">关键项</option><option value="full" ${d.analysisMode==='full'?'selected':''}>全部解析项</option></select></div>
-    <div><label>表格生成设置</label><select data-key="tables">${['none','light','moderate','heavy'].map((k,i)=>'<option value="'+k+'" '+((d.tables||'moderate')===k?'selected':'')+'>'+['无','少量','适中','大量'][i]+'</option>').join('')}</select></div></div>
+    <div><label>表格生成设置</label><select data-key="tables">${['none','light','moderate'].map((k,i)=>'<option value="'+k+'" '+((d.tables||'moderate')===k?'selected':'')+'>'+['无','少量','适中'][i]+'</option>').join('')}</select></div></div>
     <label>技术标评审方式</label><select data-key="bidMode">${opts(['按招文识别','明标','暗标','混合'],d.bidMode)}</select>
     <label>技术标样稿（选填）</label>
     <input hidden type="file" id="templatePick" accept=".docx" onchange="loadTechnicalTemplate(this)">
@@ -359,7 +363,7 @@ function drawStep(){
     ${btn('移除','delete studio.d.template;markDirty();drawStep()','','compact')}`:''}</div>
     <small>启用模型后，将发送样稿目录、行文特征及匹配章节的文字。请先检查旧项目名称、单位和个人信息。</small>
     <p>${btn('选择参考素材','pickChapter(-1)','paperclip','btn compact')}</p><small>启用模型后使用 Windows 版解析、目录及正文流程。关闭时从招文提取大纲或建立本地目录。</small>`:''}
-   <label class="chk"><input type="checkbox" onchange="studio.ai=this.checked"   ${studio.ai?'checked':''} ${cfg.model?'':'disabled'}>启用模型 · ${e(cfg.model||'未配置，使用本地条款解析和资料摘编')}</label><small>勾选后，生成时将招文和选定资料发送给所配置的模型。</small>
+   <label class="chk"><input type="checkbox" onchange="studio.ai=this.checked"   ${studio.ai?'checked':''} ${modelConfigured()?'':'disabled'}>启用模型 · ${e(modelConfigured()?S.localModel.model:'模型配置未完成，使用本地条款解析和资料摘编')}</label><small>勾选后，生成时将招文和选定资料发送给所配置的模型。</small>
    ${d.roster?'<details open><summary>已核实团队与证明索引</summary><textarea data-key="roster" rows="6">'+e(d.roster)+'</textarea></details>':''}</div>`
   if(commercial()){TenderLayout.setup();FixedMaterials.mount()}
   if(commercial())syncTenderTitle(!studio.names&&!studio.id&&!!d.tender&&!studio.titleEdited)
@@ -434,7 +438,7 @@ async function loadTechnicalTemplate(input){
 async function studioJob(label,fn){
  if(jobLock)return
  jobLock=true;$('busy').hidden=false;$('busy').textContent=label
- try{return await fn()}catch(err){toast(err.message);return false}finally{jobLock=false;$('busy').hidden=true}
+ try{return await fn()}catch(err){toast(err.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/,''));return false}finally{jobLock=false;$('busy').hidden=true}
 }
 async function persistStudio(){
  const s=studio,d=s.d
@@ -450,14 +454,15 @@ async function persistStudio(){
  dirty=false
  try{
   const a=await api('save',{name:s.title,kind:'doc',project:s.project,id:s.id,rev:s.rev,data})
-  s.id=a.id;s.rev=a.rev;s.stale=false
+  s.id=a.id;s.rev=a.rev;s.stale=false;s.sync=a.sync;d.nativeRevision=a.nativeRevision
   if(s===studio&&!location.hash.startsWith('#doc-'))history.replaceState(null,'','#doc-'+s.id)
   if(s.step!==4)await refresh()
   if(!dirty&&$('savedMark'))$('savedMark').textContent='已保存'
+  if(!commercial())DeskTools.syncHint(s)
  }catch(err){dirty=true;throw err}
  return true
 }
-function saveStudio(){return studioJob('保存中',async()=>{await persistStudio();if(!dirty&&studio.step!==4)drawStep();toast('已保存到项目成果');return true})}
+function saveStudio(){return studioJob('保存中',async()=>{await persistStudio();if(!dirty&&studio.step!==4)drawStep();toast(studio.sync&&studio.sync.kind!=='synced'?'已保存草稿。'+studio.sync.message:'已保存到项目成果');return true})}
 function toStep(k){if(jobLock)return toast('正在保存，请稍候');studio.step=k;drawStep()}
 function retainStaffProofs(d,text){
  // 只保留当前正文中仍然存在、且新章节仍对应同一人和同一证号的图片。
@@ -491,6 +496,7 @@ function advance(){
  const s=studio,d=s.d
  if(!s.title.trim())return toast('请填写标书名称')
  if(!d.tender.trim())return toast('请先导入或粘贴招标文件')
+ if(!commercial())try{desktopDesk.technicalPrefs(d)}catch(err){return toast(err.message)}
  if(s.step===3&&d.out&&!confirm(d.book?'重新编写会创建正文草稿，原版和补件将保留在历史版本。只改文字请选“返回现有正文”。是否重新编写？':commercial()?'重新编写会保留卷末材料，并尝试保留当前招标版本中同名同证号的人员证明。其他正文图片和页码补件只保留在历史版本。是否继续？':'将按目录重新编写，现有正文会保存为历史版本。是否继续？'))return
  studioJob(s.step===1?'正在解析招标文件':s.step===2?'准备目录':'正在分章编写',async()=>{
 
@@ -529,7 +535,7 @@ function advance(){
     if(r.fixedSelection)d.fixedSelection=r.fixedSelection
     delete r.fixedSelection;delete r.fixedFlow
    }
-   d.out=r.text+(!commercial()&&d.roster&&!['暗标','混合'].includes(r.bidMode)?'\n\n'+d.roster:'');delete d.rich_out;delete r.text;delete r.section;d.result=r;s.step=4
+   d.out=r.text+(!commercial()&&d.roster&&r.bidMode!=='混合'&&!desktopDesk.requiresBlind(d)?'\n\n'+d.roster:'');delete d.rich_out;delete r.text;delete r.section;d.result=r;s.step=4
    if(retained||formatted){d.rich_out=retained||formatted;d.out=Paper.plain(d.rich_out)}
   }
   dirty=true;await persistStudio().finally(drawStep)
@@ -612,16 +618,28 @@ async function restoreStudio(version){
  await startStudio(mode,{id,rev,name:title,data:r.data})
  if(studio?.id===id){markDirty();await saveStudio()}
 }
-async function reviewStudio(){
+async function reviewStudio(textOnly){
  if((dirty||!studio.id)&&!await saveStudio())return
  const d=studio.d,doc=studio.id,mode=studio.mode,title=studio.title
- const packet=await studioJob('正在生成带页码的送审文件…',()=>api('review/submit',{name:title,text:d.out,tender:d.tender,company:d.company,
-   rich:d.book?undefined:d.rich_out||Paper.serialize(),token:d.book?.token,items:d.supplements?.[d.book?'bound':'flow']||[]}))
+ if(textOnly&&(commercial()||d.book||d.supplements?.flow?.length))return toast('含附件的标书请使用 PDF 送审')
+ const packet=await studioJob(textOnly?'正在提取各页正文…':'正在生成带页码的送审文件…',async()=>{
+  const ctrl=new AbortController(),busy=$('busy')
+  const progress=(page,count)=>{
+   if(ctrl.signal.aborted)return
+   const stop=document.createElement('button')
+   stop.type='button';stop.className='btn compact';stop.textContent='取消送审'
+   stop.onclick=()=>{ctrl.abort();busy.textContent='正在取消，已保存的正文将保留…'}
+   busy.replaceChildren('正在生成 PDF 第 '+page+' / '+count+' 页',stop)
+  }
+  return api('review/submit',{textOnly,signal:ctrl.signal,progress,name:title,text:d.out,tender:d.tender,company:d.company,
+   rich:d.book?undefined:d.rich_out||Paper.serialize(),token:d.book?.token,items:d.supplements?.[d.book?'bound':'flow']||[]})
+ })
  if(!packet||dirty)return
  const {text,...info}=packet
  go('标书审核',{doc:{data:{tender:d.tender,tenderName:d.tenderName,tenderVersion:d.tenderVersion,bid:text,files:{bid:{...info,appendix:mode==='商务标'?AutoBid.appendix(d):undefined,sourceDoc:doc,sourceRev:studio.rev}},scope:mode==='商务标'?'business':'technical'}}})
 }
 async function studioExport(choice){
+ if(!commercial()&&desktopDesk.requiresBlind(studio.d))return DeskTools.exportNative()
  const d=studio.d,items=d.supplements?.flow||[]
  if(choice==null&&!d.book&&items.length){
   popup('导出 Word','<p>本稿已选 '+items.length+' 组附件，共 '+items.reduce((n,x)=>n+x.count,0)+' 页。整卷 Word 保留正文和表格编辑功能，证明材料按清单顺序附在文末。</p><p class="hint">Word 或 WPS 打开后可能重新分页。需要固定页码时，请从组卷与补件导出整卷 PDF。</p>',

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, nativeTheme, shell, protocol, net, Menu } = require('electron');
+const { app, BrowserWindow, nativeTheme, shell, protocol, net, Menu } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -222,32 +222,6 @@ function setupApplicationMenu() {
 }
 
 
-// =================== 启动流程（免登录版） ===================
-// 认证 / 账号 / 权限体系已整体移除：
-//   1. 不再弹 setup.html / login.html，启动直接打开主窗口
-//   2. 业务 IPC 由 ipcGuard 直通，不再校验会话与功能权限
-//   3. 不再有用户管理窗口、账号栏、权限菜单过滤
-
-const NO_LOGIN_NOTE = '当前版本已移除登录与账号功能';
-
-// 兼容仍持有旧 preload 桥接的调用方：一律返回成功或空数据，
-// 避免出现 "No handler registered" 打断主流程。
-function registerNoLoginIpc() {
-  const ok = () => ({ success: true, note: NO_LOGIN_NOTE });
-  ipcMain.handle('auth:setup-admin', ok);
-  ipcMain.handle('auth:login', ok);
-  ipcMain.handle('auth:logout', ok);
-  ipcMain.handle('auth:get-current-user', () => null);
-  ipcMain.handle('user:list', () => []);
-  ipcMain.handle('user:create', ok);
-  ipcMain.handle('user:update-permissions', ok);
-  ipcMain.handle('user:change-password', ok);
-  ipcMain.handle('user:delete', ok);
-  ipcMain.handle('user:set-disabled', ok);
-  ipcMain.handle('user:feature-matrix', () => ({ features: [], roles: [] }));
-  ipcMain.handle('user:open-manager', () => ({ success: false, message: NO_LOGIN_NOTE }));
-}
-
 function showMainUI(slog) {
   // 菜单（Ctrl+Shift+B 等快捷键）启动后即可用
   setupApplicationMenu();
@@ -287,15 +261,6 @@ app.whenReady().then(async () => {
   nativeTheme.themeSource = 'light';
   registerAssetProtocol();
   earlyLog('registerAssetProtocol 完成');
-  // 免登录版：注册认证通道的兼容空实现（不再创建用户管理窗口）
-  try {
-    registerNoLoginIpc();
-    earlyLog('registerNoLoginIpc 完成');
-  } catch (e) {
-    earlyLog(`registerNoLoginIpc 失败：${e.message}\n${e.stack}`);
-    throw e;
-  }
-
   // 启动诊断日志（写到 userData/startup.log），方便排查弹窗失败原因
   const startupLogPath = path.join(app.getPath('userData'), 'startup.log');
   const slog = (msg) => {

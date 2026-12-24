@@ -26,6 +26,7 @@ function registerIpcHandlers(options) {
   registerFileIpc(services);
   registerExportIpc(services);
   registerProjectIpc(services);
+  require('./workbenchIpc.cjs').registerWorkbenchIpc(services);
   registerBidderProfileIpc(services);
   registerUpdaterIpc(options);
 }

@@ -4,12 +4,13 @@ import {evidence,refill,inspect} from './evidence';
 import {automaticDraft,smartPlan,applySelection} from './assembly';
 import {arrange} from './selection';
 import {layout,materials,reformat,formattedBody,fixedFlow} from './localMaterials';
-import {state,read,save,activate,projectUUID,readValue,put,type Fields} from './records';
+import {profileFor,state,read,save,activate,projectUUID,readValue,put,type Fields} from './records';
 import {browse,search,detail,operations,resources} from './catalogApi';
 import {runTask,outline,writeChapter,responses} from './tasks';
 import {pagination} from './pagination';
 import {parseFile,exportWord,source,proof} from './deskFiles';
-import {kb} from './knowledgeApi';
+import {fileInfo} from './storage';
+import {kb,offline,retryKnowledge} from './knowledgeApi';
 export {projectUUID};
 export interface DeskContext {page:string;project:number;studio:number;company:string;role?:'tender'|'bid'}
 async function configure(p:Fields,test:boolean){
@@ -33,9 +34,10 @@ async function configure(p:Fields,test:boolean){
 export async function request(route:string,input:unknown,ctx:DeskContext):Promise<unknown>{
   const p=input as Fields;
   if(!window.yibiao)throw Error('请使用昆仑智投桌面应用。');
-  const id=p.project||ctx.studio||ctx.project;
+  const id=p.project??ctx.studio??ctx.project;
   switch(route){
     case 'state':return state();
+    case 'bidder/profile':return profileFor(id||0);
     case 'team':return team(p);
     case 'service-status':{
       const [index,library]=await Promise.all([
@@ -50,6 +52,11 @@ export async function request(route:string,input:unknown,ctx:DeskContext):Promis
     case 'config/save':return configure(p,false);
     case 'model':return configure(p,true);
     case 'resources':return resources(p);
+    case 'knowledge/list':{
+      if(p.retry)retryKnowledge();
+      const items=await resources(p);
+      return {items,offline:offline()};
+    }
     case 'knowledge-import':{
       const r=await kb('parse-original',input as File);
       await put('prefs','kb:'+r.originalVersion,true);
@@ -62,7 +69,7 @@ export async function request(route:string,input:unknown,ctx:DeskContext):Promis
     case 'operations':return operations();
     case 'source':return source(p);
     case 'parse-original':return parseFile(input as File,id,ctx.role);
-    case 'source/pages':return {text:(await readValue<{text:string}>('files',p.version))?.text||''};
+    case 'source/pages':return {text:(await fileInfo(p.version))?.meta.text||''};
     case 'proof':return proof(p);
     case 'export':return exportWord(p);
     case 'volume/build':return (await import('./volume')).buildVolume(p);
@@ -79,7 +86,7 @@ export async function request(route:string,input:unknown,ctx:DeskContext):Promis
     case 'business/audit':{
       const blanks=String(p.data.out||'').match(/[_＿]{2,}|待核实|待补充|\[待填\]/g)||[];
       const issues=blanks.length?['有 '+blanks.length+' 处待填写或核实的内容。']:[];
-      const blocks:Fields[]=(window as any).editorBlocks(p.data.rich_out||p.data.out);
+      const blocks:Fields[]=window.editorBlocks(p.data.rich_out||p.data.out);
       const manual=p.data.layoutChoices?.values||{};
       let count=0,differences=0;
       blocks.forEach((b,i)=>{
@@ -117,7 +124,7 @@ export async function request(route:string,input:unknown,ctx:DeskContext):Promis
     case 'business/form':return outline(p,true);
     case 'technical/outline':return outline(p);
     case 'technical/analysis':{
-      const r:Fields=await runTask({...p,mode:'招标解析'});
+      const r:Fields=await runTask({...p,mode:'招标解析',technical:true});
       const definitions:Record<string,[string,RegExp]>={
         bidMode:['评审方式',/明标|暗标|评审方式/],formatRequirements:['格式要求',/格式|字号|行距|页数|页码|装订/],
         projectOverview:['项目概况',/工程概况|建设规模|建设地点|项目概况/],projectInfo:['项目信息',/项目名称|工期|招标人|截止|服务期/],
@@ -137,6 +144,7 @@ export async function request(route:string,input:unknown,ctx:DeskContext):Promis
       return {...p.template,chapters:(await outline({tender:text})).chapters};
     }
     case 'business/write':{
+      if(p.native===true)return (await import('./nativeActions')).nativeAction('business/assemble',p,id);
       if(p.sampleToken){
         const sample=await (await import('./sample')).sample(p.sampleToken);
         return {text:sample.text,book:p.book};
@@ -146,6 +154,7 @@ export async function request(route:string,input:unknown,ctx:DeskContext):Promis
       const fixed=await fixedFlow(p,p.fixedSelection);
       return {...result,tenderLayout,rich:formattedBody(result.text,tenderLayout),fixedFlow:fixed.filter(x=>x.tail)};
     }
+    case 'review/local':return runTask({...p,project:id,mode:'标书审核',useAI:false,cfg:{}});
     case 'run':return runTask({...p,project:id});
     case 'chapter/write':return {text:await writeChapter({...p,project:id},p.chapter)};
     case 'review/submit':return (await import('./volume')).submitReview(p);
@@ -153,7 +162,8 @@ export async function request(route:string,input:unknown,ctx:DeskContext):Promis
       if(route.startsWith('evidence/'))return evidence(route,p);
       if(route.startsWith('staff/'))return staff(route,id,p);
       if(/^(suite|fixed|template|volume)\//.test(route))return materials(route,p,id,p.company||ctx.company||'');
-      throw Error('未识别的工作台操作 '+route);
+      if(route.startsWith('technical/')||route==='export/technical-native')return (await import('./technicalTools')).technicalAction(route,p,id);
+      return (await import('./nativeActions')).nativeAction(route,p,id);
     }
   }
 }

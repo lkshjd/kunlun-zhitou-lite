@@ -80,7 +80,8 @@
       "technical:run",
       "technical:save",
       "technical:steer",
-      "technical:undo"
+      "technical:undo",
+      "workbench:store"
     ],
     "listeners": [],
     "invoke": [
@@ -163,7 +164,8 @@
       "technical:run",
       "technical:save",
       "technical:steer",
-      "technical:undo"
+      "technical:undo",
+      "workbench:store"
     ],
     "subscribe": [
       "app:update-downloaded",
@@ -185,20 +187,7 @@
       "file:review-agent-progress",
       "technical:progress"
     ],
-    "bootHandlers": [
-      "auth:get-current-user",
-      "auth:login",
-      "auth:logout",
-      "auth:setup-admin",
-      "user:change-password",
-      "user:create",
-      "user:delete",
-      "user:feature-matrix",
-      "user:list",
-      "user:open-manager",
-      "user:set-disabled",
-      "user:update-permissions"
-    ],
+    "bootHandlers": [],
     "send": []
   },
   "exports": {

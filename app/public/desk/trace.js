@@ -208,11 +208,12 @@ const Trace=(()=>{
   if(seq!==sourceSequence||!area?.isConnected)return
   const chosen=it&&closest(r,it)
   if(it){
-   r.target=chosen||it
+   r.target=it.anchor?it:chosen||it
    r.page=chosen?.page||it.page||1
    r.search=r.target.query||it.quote||''
    r.hits=hits(r,r.search);r.hit=Math.max(0,r.hits.findIndex(x=>x.line===r.target.line))
    if(r.plain&&r.original&&!r.conversionFailed)r.plain=false
+   if(!it.anchor&&it.line&&/\.docx$/i.test(r.info.name))r.plain=true
   }
   if(draft?.ready){
    $('auditEdit').hidden=true;area.hidden=false
@@ -230,7 +231,7 @@ const Trace=(()=>{
   }
   status('正在打开原件…')
   const query=(r.target?.query||r.target?.quote||'').slice(0,140)
-  const first=await api('proof',{...r.info,page:r.page,highlight:query,...(query&&!r.target?.page?{query:query.slice(0,36)}:{})}).catch(()=>null)
+  const first=await api('proof',{...r.info,page:r.page,anchor:r.target?.anchor,highlight:query,...(query&&!r.target?.page?{query:query.slice(0,36)}:{})}).catch(()=>null)
   if(!valid())return
   if(!first){
    r.plain=true
@@ -238,6 +239,14 @@ const Trace=(()=>{
   }
   const target=first.page;r.page=target;r.total=first.total
   $('sourceNo').value=target;$('sourceNo').max=r.total;$('sourceTotal').textContent='/ '+r.total
+  r.word=!!first.word
+  if(first.word){
+   box.className='traceText';box.style.fontSize=r.zoom*.16+'px'
+   $('sourceTotal').textContent='/ '+r.total+' 块'
+   DeskTools.wordBlocks(box,first)
+   status('Word 内容块 · 版式和分页以下载的原件为准')
+   return
+  }
   box.className='tracePaper';box.style.setProperty('--zoom',r.zoom+'%')
   box.innerHTML=Array.from({length:r.total},(_,i)=>`<div data-sheet="${i+1}"><small>第 ${i+1} 页</small></div>`).join('')
   function paint(page,data){
@@ -288,6 +297,7 @@ const Trace=(()=>{
  function to(delta,num){
   const r=current
   r.page=Math.min(r.total,Math.max(1,num?Number(num):r.page+delta))
+  if(r.word)return show(r.k,{anchor:'block:'+r.page,page:r.page})
   const p=$('srcText').children[r.page-1]
   if(p){p.scrollIntoView({block:'start'});$('sourceNo').value=r.page}
  }
@@ -428,6 +438,9 @@ const Trace=(()=>{
  function review(){
   if(activeDoc.stale)return toast('文件或审核选项已变更，请重新审核后再对照原文')
   const box=desk('投标审查结果')
+  if(activeDoc.nativeReport)document.querySelector('#reviewDesk .reportTop').insertAdjacentHTML('afterend',
+    '<div class="actions nativeReportActions"><small>最新原件复核报告</small>'+btn('Word',"DeskTools.report('docx')",'download','btn compact')+btn('PDF',"DeskTools.report('pdf')",'download','btn compact')+'</div>')
+  document.querySelector('#reviewDesk .reportTop').insertAdjacentHTML('beforeend',btn('导出审核 Word','docx()','download','btn compact'))
   const appendix=wizard.bid?.appendix
   start(box,{tender:get('tender'),bid:get('bid'),appendix:appendix?.text,files:{...wizard,appendix}},'review')
   $('reportRead').insertAdjacentHTML('beforebegin','<small id="draftHint"></small><div id="auditTabs" class="libTabs traceTabs"></div><div id="riskCounts"></div>')
@@ -439,6 +452,7 @@ const Trace=(()=>{
    const badges=a.map(it=>{
     const same=it.page?a.filter(y=>y.page===it.page):[]
     const suffix=same.length>1?' · '+(same.indexOf(it)+1)+'/'+same.length:''
+    if(it.label||it.anchor)return ref(k,it,it.label||it.anchor)
     return ref(k,it,(it.related?'相关 · ':'')+(it.page?'第 '+it.page+' 页':'第 '+it.line+' 行')+suffix)
    })
    return `<div><small>${sideName(k)}</small>${badges.length?badges.join(''):'<small>未找到对应原句</small>'}</div>`
@@ -489,7 +503,7 @@ const Trace=(()=>{
    for(const k of Object.keys(checks))if(k!=='scoringCheckResult'&&modelRows(k).length)grouped['模型 · '+checks[k]]=modelRows(k)
    const all=Object.values(grouped).flat()
    $('riskCounts').innerHTML=Object.entries(labels).map(([k,n])=>btn(n+' '+all.filter(x=>x.severity===k).length,'Trace.report("风险审查",'+str(filter===k?'':k)+')','','severity '+k+(filter===k?' selected':''))).join('')
-   intro+='<small>Windows 版规则与模型复核分组展示。标为“相关”的页码仅供核对。</small>'
+   intro+=a.localOnly?'<small>本地规则审核 · 未调用外部模型。请结合原件核对文字、图片和签章。</small>':'<small>Windows 版规则与模型复核分组展示。标为“相关”的页码仅供核对。</small>'
   }else{
    $('riskCounts').replaceChildren()
    if(tab==='招文解析'){

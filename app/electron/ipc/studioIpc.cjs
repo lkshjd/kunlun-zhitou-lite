@@ -49,7 +49,7 @@ function registerStudioIpc(services) {
   services.isStudioProjectRunning = id => running.has(id) || technicalTasks.has(id);
   registerGuarded('studio:runningStatus', () => ({ business:[...running.keys()], technical:[...technicalTasks.keys()] }));
   const pendingTenders = new WeakMap();
-  registerGuarded('studio:importTender', async ({sender}, id, filePath) => {
+  services.importStoredTender = async ({sender}, id, filePath) => {
     let original;
     const tender = await require('../services/business/importTender.cjs').importTender(services.app, async file => {
       if (!/\.(pdf|docx)$/i.test(file)) return;
@@ -62,7 +62,8 @@ function registerStudioIpc(services) {
     pending.set(id,{...original, token, text:tender.text});
     pendingTenders.set(sender,pending);
     return {...tender, importToken:token};
-  });
+  };
+  registerGuarded('studio:importTender', services.importStoredTender);
   function fieldTemplates() {
     return require('../services/business/fieldTemplateStore.cjs').createFieldTemplateStore(createRegistryStore(services.app));
   }

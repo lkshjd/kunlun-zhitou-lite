@@ -14,7 +14,9 @@ export interface ReviewTaskStatus {
   stop?: () => void;
 }
 const empty: Selection = { bid: null, tender: [] };
-const displayText = (text: string) => text.replace(/codex/gi, '智能引擎');
+const displayText = (text: string) => text.includes('请在设置中配置审核模型')
+  ? '原件模型审核需要配置审核模型、服务地址和密钥。离线核对请返回工作台的「标书审核」，选择「开始本地审核」。'
+  : text.replace(/codex/gi, '智能引擎');
 
 export default function NativeReview({ onRunningChange, onStatusChange }: {
   onRunningChange?: (running: boolean) => void;
@@ -174,6 +176,7 @@ export default function NativeReview({ onRunningChange, onStatusChange }: {
   const query = [request, rules.prompt].filter(Boolean).join('\n');
   const scoring = messages.findLast(row => row.reviewStatus)?.reviewScoreProgress;
   return <div className="native-review-layout">
+    <p className="review-model-notice">原件模型审核会将审核材料发送给所配置的模型服务，可能产生费用。仅需本地规则时，请返回工作台，选择「AI方案审查」中的「开始本地审核」。</p>
     {message && <p className="graft-notice" role="status">{message}</p>}
     {running && !scoring && !stopping.current && <CodexSteerBar send={message => api && runId.current
       ? api.file.steerReviewAgent(runId.current, message) : Promise.resolve(false)}

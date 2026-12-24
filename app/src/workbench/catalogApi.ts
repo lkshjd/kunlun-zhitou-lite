@@ -1,4 +1,4 @@
-import {kb} from './knowledgeApi';
+import {kb,offline} from './knowledgeApi';
 import type {Fields} from './records';
 import type {IndexedDoc} from '../types/electron-api';
 
@@ -55,7 +55,14 @@ export async function browse(p:Fields){
   return {items:rows.slice(i,i+30),more:rows.length>i+30,total:rows.length};
 }
 export async function detail(id:string):Promise<Fields>{
-  if(/^u\d+$/.test(id))return kb('detail',{id});
+  if(/^u\d+$/.test(id)){
+    const data=await kb('detail',{id});
+    if(data.source?.version){
+      const {put}=await import('./storage');
+      await put('prefs','kb:'+data.source.version,true);
+    }
+    return data;
+  }
   if(/^f\d+$/.test(id)){
     const d=await window.yibiao!.docIndex.info(Number(id.slice(1)));
     return {nodes:[file(d)],edges:[],pages:d.brief?[{page:1,body:d.brief}]:[],source:{id:d.doc_id,name:d.sample_path}};
@@ -67,6 +74,13 @@ export async function detail(id:string):Promise<Fields>{
 }
 export async function resources(p:Fields){
   const query={q:p.q||'',category:p.category||'',project:p.project||0};
+  try{return await rankedResources(query)}catch(error){
+    if(!offline())throw error;
+    const rows=await search({q:query.q});
+    return rows.map(r=>({...r,method:r.id.startsWith('f')?'原件索引 · 只读':'常驻台账 · 只读'}));
+  }
+}
+async function rankedResources(query:{q:string;category:string;project:number}){
   const rows=await kb('resources',query);
   if(!query.q||rows.length===1)return rows;
   const list=rows.length?rows:await kb('resources',{...query,q:''});

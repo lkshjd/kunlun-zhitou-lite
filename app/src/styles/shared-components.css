@@ -187,10 +187,6 @@
   z-index: 30;
 }
 
-.app-shell:has(.sidebar.is-collapsed) .settings-page > .floating-toolbar {
-  left: calc(88px + 42px);
-}
-
 /* [741-750] (rewritten) panel/empty-panel base card (trimmed from hero-panel/stage-card/category-card dead code) */
 .panel,
 .empty-panel {
@@ -602,25 +598,6 @@ option.template-default-option::after {
   to {
     transform: translateX(100%);
   }
-}
-
-/* 统一空态卡片（shared/ui/EmptyState.tsx）：虚线卡片 + 标题/说明 + 可选引导按钮 */
-.yb-empty-state {
-  display: grid;
-  grid-column: 1 / -1;
-  align-content: center;
-  justify-items: center;
-  gap: 8px;
-  padding: 42px 24px;
-  color: var(--yb-text-soft);
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px dashed rgba(94, 111, 143, 0.24);
-  border-radius: var(--yb-radius-xl);
-}
-
-.yb-empty-state strong {
-  color: var(--yb-text);
-  font-size: 16px;
 }
 
 /* 可点击选项卡片（shared/ui/OptionCardList.tsx）：整张卡片是按钮，左侧图标、右侧箭头；is-highlighted 标出推荐或上次的选择 */

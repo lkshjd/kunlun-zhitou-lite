@@ -1,8 +1,9 @@
 const {app,BrowserWindow}=require('electron'),path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
 const cache=path.resolve('.cache');
 const perf=process.argv.includes('--performance');
-const profile=path.join(cache,'profile-local-'+Date.now());
-fs.mkdirSync(profile,{recursive:true});
+const generated=process.argv[3]?.match(/^--desk-profile=(profile-local-[a-zA-Z0-9]{6})$/)?.[1];
+fs.mkdirSync(cache,{recursive:true});
+const profile=generated?path.join(cache,generated):fs.mkdtempSync(path.join(cache,'profile-local-'));
 app.setPath('userData',profile);
 app.setPath('appData',profile);
 process.env.APPDATA=profile;
@@ -15,8 +16,23 @@ app.whenReady().then(async()=>{
  wc.setFrameRate(60);
  const noop=async()=>({ok:true});
  const {ipcMain}=require('electron');
- const handle=ipcMain.handle.bind(ipcMain),channels=new Set();
- ipcMain.handle=(name,...args)=>{channels.add(name);return handle(name,...args)};
+ const handle=ipcMain.handle.bind(ipcMain),channels=new Set(),blocked=[];
+ let chunkReads=0,interruptMigration=process.argv.includes('--storage');
+ ipcMain.handle=(name,handler)=>{
+   channels.add(name);
+   if(process.argv.includes('--local-files')&&['review:auto-evaluate','file:run-review-agent','technical:run'].includes(name))
+     return handle(name,()=>{blocked.push(name);throw Error('本地审核不得访问模型')});
+   if(name!=='workbench:store')return handle(name,handler);
+   return handle(name,(event,op,data)=>{
+     if(op==='fileRead')chunkReads++;
+     if(interruptMigration&&op==='importRow'&&data.row.rev===2){
+       interruptMigration=false;
+       throw Error('模拟断电后重试迁移');
+     }
+     return handler(event,op,data);
+   });
+ };
+ if(process.argv.includes('--technical'))require('./check-technical.cjs').testProvider();
  wc.once('did-finish-load',()=>setImmediate(()=>{
  require('../electron/ipc/index.cjs').registerIpcHandlers({app,mainWindow:w,checkAndDownloadUpdate:noop,triggerUpdateDownload:noop,quitAndInstall(){}});
  for(const name of ['studio:runningStatus','business:chooseFormatDocx','business:loadFieldTemplates','business:saveFieldTemplates','business:extractFieldTemplates']) assert.ok(channels.has(name),name);
@@ -39,11 +55,35 @@ app.whenReady().then(async()=>{
  wc.session.webRequest.onCompleted(d=>{if(d.method==='POST'||d.url.includes('876'))requests.push([d.url,d.statusCode])});
  const url=process.argv[2];
  assert.match(url,/^http:\/\/127\.0\.0\.1:\d+\/$/);
+ if(process.argv.includes('--storage')){
+   await require('./check-storage.cjs')({wc,run,until,url,errors,reads:()=>chunkReads});
+   app.exit(0);return;
+ }
  await wc.loadURL(url);
  await run('window.confirm=()=>true;window.alert=msg=>console.log(msg);void 0');
  await pause(800);
  console.log('layout',await run('getComputedStyle(document.querySelector("#workspace")).padding'));
  await until('!!document.querySelector("#bidTable table")');
+ if(process.argv.includes('--local-files')){
+   await require('./check-local-review.cjs')({wc,run,until,blocked,errors});
+   app.exit(0);return;
+ }
+ if(process.argv.includes('--mvp')){
+   await require('./check-mvp.cjs')({run,until,errors});
+   app.exit(0);return;
+ }
+ if(process.argv.includes('--review')){
+   await require('./check-workbench-review.cjs')({wc,run,until,url,errors,shot});
+   app.exit(0);return;
+ }
+ if(process.argv.includes('--technical')){
+   await require('./check-technical.cjs')({wc,run,until,errors,shot});
+   app.exit(0);return;
+ }
+ if(process.argv.includes('--native')){
+   await require('./check-native.cjs')({wc,run,until,errors,shot});
+   app.exit(0);return;
+ }
  if(perf){
  console.log('startup',await run("performance.getEntriesByType('resource').filter(r=>r.name.includes('/desk/')&&r.name.endsWith('.js')).map(x=>[Math.round(x.startTime),Math.round(x.responseEnd)]);"));
  const measurements=await run(`(async()=>{
@@ -99,7 +139,7 @@ app.whenReady().then(async()=>{
  await until('!!document.querySelector("#writer")&&!jobLock');
  const pages=await run(`(async()=>{
    const a=[];
-   for(const n of [90,900,3000]){
+   for(const n of [90,900,3000,7200]){
      const str='# 技术标\\n'+Array.from({length:n},(_,i)=>'第'+i+'段 '+('施工监理项目安全质量管理。'.repeat(6))).join('\\n');
      const t=performance.now();Paper.render(str);const start=performance.now();
      const r=await LivePages.flush();const end=performance.now();
@@ -113,6 +153,24 @@ app.whenReady().then(async()=>{
  assert.ok(measurements.records.every(row=>row[3]));
  assert.ok(measurements.response[1]&&measurements.busy&&measurements.released);
  assert.ok(pages.every(row=>row[1]>0&&row[1]===row[5]));
+ assert.ok(pages.at(-1)[1]>=500);
+ const cleared=await run(`(async()=>{
+   const root=$('writer');
+   root.focus();
+   const original=Paper.serialize();
+   const begin=performance.now();
+   getSelection().selectAllChildren(root);
+   const press=(key,code,ctrlKey=false)=>!root.dispatchEvent(new KeyboardEvent('keydown',{key,code,ctrlKey,bubbles:true,cancelable:true}));
+   const deleted=press('Delete','Delete');
+   const remaining=root.innerText.trim().length;
+   await LivePages.flush();
+   const ms=Math.round(performance.now()-begin);
+   const undo=press('z','KeyZ',true)&&Paper.serialize()===original;
+   const redo=press('y','KeyY',true)&&!root.textContent.trim();
+   return {deleted,remaining,ms,undo,redo};
+ })()`);
+ console.log('clear 500+ pages in temporary editor',cleared);
+ assert.ok(cleared.deleted&&cleared.remaining===0&&cleared.undo&&cleared.redo);
  assert.deepEqual(errors,[]);
  app.exit(0);return;
  }
@@ -274,7 +332,7 @@ app.whenReady().then(async()=>{
  console.log('submitted pages',initial.count);
  assert.equal(initial.count,5);
  assert.ok(await run("api('proof',{...wizard.bid,query:'法定代表人身份证明',page:2}).then(r=>r.marks.length>0&&r.page===2)"));
- await click('.double','开始审核');
+ await click('.double','开始本地审核');
  await until('!!document.querySelector("#reviewDesk .finding")');
  await click('#sourceArea','投标文件');
  await until('!!document.querySelector("#sourceNo")');
@@ -296,7 +354,7 @@ app.whenReady().then(async()=>{
  console.log('Word import',await run("document.querySelector('#bidstatus').innerText"));
  assert.ok(await run("get('bid').includes('投标函') && document.querySelector('#bidstatus').innerText.includes('qa.docx')"));
  await fill('#bid',originalText);
- await click('.double','开始审核');
+ await click('.double','开始本地审核');
  await until('!!document.getElementById("reviewDesk")');
  await pause(1000);await shot('front-report');
  assert.ok(await run('document.querySelector("#reviewDesk").innerText.includes("风险审查")'));

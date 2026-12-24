@@ -113,7 +113,7 @@ const Chapters=(()=>{
   selectedChapter=i;draw()
  }
  function draw(){
-  const a=numbered(),biz=commercial(),nums=[]
+  const biz=commercial(),a=biz?numbered():studio.d.chapters,nums=[]
   selectedChapter=Math.max(0,Math.min(selectedChapter,a.length-1))
   const old=$('rightPane').querySelector('.chapters')?.scrollTop||0
   let hiddenAt=0
@@ -128,7 +128,7 @@ const Chapters=(()=>{
     const hide=hiddenAt>0,has=a[i+1]?.level>l
     if(!hide&&has&&folded.has(x))hiddenAt=l
     nums.length=l;nums[l-1]=(nums[l-1]||0)+1
-    const n=biz?x.number:nums.join('.')+'　'
+    const n=biz?x.number:/^(第[一二三四五六七八九十百\d]+[章节]|[一二三四五六七八九十]+、|\d+(?:\.\d+)+\s)/.test(x.title)?'':nums.join('.')+'　'
     return `<div class="formRow" data-section="${i}" data-level="${l}" ${hide?'hidden':''} style="--level:${l};padding-left:${(l-1)*19+3}px">
      <button class="grip" title="拖动章节 · Alt 加方向键移动" aria-label="拖动${e(x.title)}">⠿</button>
      <button class="branchFold" ${has?'':'disabled'} aria-label="展开或折叠" onclick="Chapters.fold(${i})">${has?folded.has(x)?'▸':'▾':''}</button>
@@ -166,7 +166,7 @@ const Chapters=(()=>{
  function params(){
   const d=studio.d
   return {name:studio.title,company:d.company,mode:d.mode,question:d.question,project:studio.project,analysis:d.analysis,
-   desktopContext:d.desktopContext,template:d.template,tender:d.tender,tenderName:d.tenderName,tenderVersion:d.tenderVersion,bid:d.bid,pins:d.pins,targetPages:d.targetPages,bidMode:d.bidMode,tables:d.tables,outlineMode:d.outlineMode,analysisMode:d.analysisMode}
+   desktopContext:d.desktopContext,template:d.template,tender:d.tender,tenderName:d.tenderName,tenderVersion:d.tenderVersion,bid:d.bid,pins:d.pins,targetPages:d.targetPages,maxPages:d.maxPages,length:d.length,bidMode:d.bidMode,tables:d.tables,outlineMode:d.outlineMode,analysisMode:d.analysisMode}
  }
  function sourceOf(h){
   const key=s=>s.replace(/^[一二三四五六七八九十百]+、|^（[一二三四五六七八九十百]+）|^\d+[\d.]*\s*/,'').replace(/\s/g,'')
@@ -235,7 +235,7 @@ const Chapters=(()=>{
   const previous=picker,control=modal.querySelector('.foot .primary')
   control.disabled=true;control.textContent='生成中…'
   try{
-   const r=await api('chapter/write',{...params(),chapter,useAI:ai,cfg:ai?cfg:{},targetPages:0})
+   const r=await api('chapter/write',{...params(),chapter,useAI:ai,cfg:ai?cfg:{}})
    if(!modal.open||previous!==picker)return
    picker.proposal={chapter,rich,i}
    popup('核对本章建议稿','<p>替换仅影响当前标题下到下一个标题前的段落。包含表格或图片时只允许追加。</p>'+area('可继续修改','proposal',r.text,'',13),btn('取消','modal.close()')+btn('追加到本节','Chapters.accept(false)')+btn('替换本节文字','Chapters.accept(true)','','primary'))

@@ -96,18 +96,19 @@ async function run() {
   }
   const choose = label => evalJs('document.querySelector(' + JSON.stringify('button[aria-label="' + label + '"]') + ').click()');
   await window.loadFile(path.join(__dirname, '../dist/index.html'));
-  const nav = '[...document.querySelectorAll(".app-tabs button")].find(el=>el.textContent.includes("标书审核"))';
   async function goTo(section) {
-    await evalJs(`[...document.querySelectorAll(".app-tabs button")].find(el=>el.textContent.includes(${JSON.stringify(section)})).click()`);
-    await waitFor(`document.querySelector(".app-breadcrumb-current")?.textContent === ${JSON.stringify(section)}`);
+    if (section==='标书审核') await evalJs("desktopDesk.open('原件审核')");
+    else await evalJs("document.querySelector('.native-toolbar button').click();go('项目管理')");
+    await waitFor(section==='标书审核' ? "!!document.querySelector('.native-root:not([hidden]) .review-workspace')" : "!!document.querySelector('.native-root[hidden]')");
   }
   const setRequest = value => evalJs(`(() => {
     const field = document.querySelector(".review-request");
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, ${JSON.stringify(value)});
     field.dispatchEvent(new Event("input", { bubbles: true }));
   })()`);
-  await waitFor('Boolean(' + nav + ')');
-  await evalJs(nav + '.click()');
+  await waitFor("!!document.querySelector('#bidTable')");
+  await evalJs("desktopDesk.open('原件审核')");
+  await waitFor("!!document.querySelector('.review-workspace')");
   await waitFor('Boolean(document.querySelector(".review-empty"))');
   assert.equal(await evalJs('document.querySelector(".review-request").disabled'), true);
 

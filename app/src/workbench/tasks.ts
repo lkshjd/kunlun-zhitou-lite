@@ -1,10 +1,12 @@
+import {nativeChapter,technicalPrefs,fillBidder,hash} from './nativeBridge';
+import {profileFor} from './records';
 import {type Fields,projectUUID,readValue} from './records';
 import defaultForm from './defaultForm.json';
 import {PLANS} from './prompts';
 import {search,detail} from './catalogApi';
 const categories:Record<string,RegExp>={
   项目概况:/项目名称|建设地点|工程概况|工程名称|建设规模|招标范围|项目编号/,
-  投标节点:/截止|开标|工期|有效期|服务期|递交/,价格条款:/限价|金额|费率|保证金|报价|付款/,
+  投标节点:/截止|开标|工期|有效期|服务期|递交/,价格条款:/限价|金额|价款|费率|保证金|报价|付款/,
   资格要求:/人员|资质|资格|证书|注册|业绩|负责人|总监/,否决风险:/废标|否决|不得|严禁|无效/,
   评分办法:/评分|得分|满分|扣分|加分|\d+分/,文件格式:/字体|行距|暗标|装订|目录|签字|盖章|页码|格式/,
   变更与补遗:/澄清|补遗|修改为|变更为/,合同条款:/合同|索赔|违约|争议/,质量安全:/质量|安全|验收|旁站/,
@@ -52,14 +54,22 @@ function analyse(tender:string,extra=''){
   });
   return {text,rules,limits,refs:[],structure:headings(tender)};
 }
-function headings(text:string){
-  return text.split(/\r?\n/).map(s=>s.trim()).filter(s=>/^(第[一二三四五六七八九十百\d]+[章节]|[一二三四五六七八九十]+、|\d+(?:\.\d+)+\s)/.test(s)&&s.length<55)
-    .map(title=>({title,level:1,ids:[]}));
+const chapterHeading=/^(第[一二三四五六七八九十百\d]+[章节]|[一二三四五六七八九十]+、|\d+(?:\.\d+)+\s)/;
+function headings(text:string,technical=false){
+  const rows=text.split(/\r?\n/).map(s=>s.trim());
+  const titles=rows.filter(s=>chapterHeading.test(s)&&s.length<55);
+  // Word 的自动编号有时没有转成文本，只有后续标题保留了手动编号。
+  if(technical&&/^二、/.test(titles[0]||'')){
+    const intro=rows.slice(0,rows.indexOf(titles[0])).reverse().find(s=>/^(工程概况|项目概况|项目理解)$/.test(s));
+    if(intro)titles.unshift(intro);
+  }
+  return titles.map(title=>({title,level:1,ids:[]}));
 }
 export async function outline(p:Fields,business=false){
   const mode=business?'商务标':'技术方案';
-  const source=headings(p.bid||'').length>=2?p.bid:p.tender||'';
-  const raw=headings(source);
+  const bidTitles=headings(p.bid||'',!business);
+  const source=bidTitles.length>=2?p.bid:p.tender||'';
+  const raw=bidTitles.length>=2?bidTitles:headings(source,!business);
   if(business&&/二、投标函附件一监理投标书/.test(source.replace(/\s|【第\d+页】/g,''))){
     const parts=source.slice(source.lastIndexOf('二、投标函')).split(/三、监理大纲/)[0].split(/附件([一二三四五六七八九十])\s*/);
     const forms:Fields[]=[];
@@ -87,8 +97,17 @@ async function technical(p:Fields,action:'ask'|'outline'|'analyze'|'generate',pr
   const s=await api.bidStudio.load(uuid);
   if(!s.tender.text)throw Error('请先保存项目招标依据。');
   if(p.tender&&p.tender!==s.tender.text)throw Error('当前招文与项目依据不一致，请先核对项目。');
-  const c=chapter?{id:crypto.randomUUID(),title:chapter.title,level:chapter.level||1,mode:'ai_free' as const,strength:'exact' as const,reference:'',guidance:chapter.hint}:undefined;
-  return api.technical.run(uuid,{action,chapter:c,prompt:prompt||p.question||''},s.revisions);
+  const c=chapter?nativeChapter(chapter):undefined;
+  const prefs=technicalPrefs(p);
+  const limits=action==='generate'||action==='outline'?[prefs.targetPages&&'目标 '+prefs.targetPages+' 页',prefs.maxPages&&'全书不超过 '+prefs.maxPages+' 页',
+    prefs.length&&'篇幅 '+prefs.length,prefs.tableDensity&&'表格密度 '+prefs.tableDensity,c?.targetWords&&'本章约 '+c.targetWords+' 字'].filter(Boolean):[];
+  try{
+    return await api.technical.run(uuid,{action,chapter:c,prompt:[prompt||p.question,...limits].filter(Boolean).join('\n')},s.revisions);
+  }catch(error){
+    if(error instanceof Error&&error.message.includes('请在设置中配置主模型'))
+      throw Error('请在系统设置中配置主模型、服务地址和密钥。离线编写可选本地摘编或人工编写。');
+    throw error;
+  }
 }
 export async function writeChapter(p:Fields,c:Fields){
   const manual=c.manualText||c.body||c.excerpt||'';
@@ -97,9 +116,41 @@ export async function writeChapter(p:Fields,c:Fields){
     const g=await detail(id);
     return g.pages?.map((v:Fields)=>v.body).join('\n')||g.nodes?.[0]?.name||'';
   }));
-  if(p.useAI&&(!c.mode||c.mode==='free'||c.mode==='source'&&c.degree!=='full')){
-    const result=await technical(p,'generate',[p.question,c.hint,manual,...sources].filter(Boolean).join('\n'),c);
+  const reference=[manual,...sources].filter(Boolean).join('\n');
+  const selected=nativeChapter(c);
+  const exact=selected.mode==='reference'&&selected.strength==='exact';
+  if(exact&&!reference.trim())throw Error('请为「'+c.title+'」选择参考材料或粘贴原文。');
+  if((exact&&p.mode==='技术方案'&&p.project)||(p.useAI&&c.mode!=='local'&&c.mode!=='credit')){
+    const result=await technical(p,'generate',[p.question,c.hint,selected.mode==='reference'?'':reference].filter(Boolean).join('\n'),{...c,excerpt:reference});
     if(result.text)return result.text;
+  }
+  if(p.mode==='技术方案'&&!reference.trim()){
+    const title=String(c.title).trim();
+    const keys:string[]=title.replace(chapterHeading,'').match(/[\u4e00-\u9fa5]{2}/g)||[];
+    if(/项目理解|项目概况/.test(title))keys.push('工程概况','招标范围','工期','建设地点');
+    if(/进度/.test(title))keys.push('工期');
+    const rows=String(p.tender||'').split(/\r?\n/).map(s=>s.trim());
+    const relevant:string[]=[],fallback:string[]=[];
+    let section=false;
+    for(const row of rows){
+      if(row===title||chapterHeading.test(row)&&row.length<55){
+        section=row===title;
+        continue;
+      }
+      if(!row||/^【第\s*\d+\s*页】$/.test(row))continue;
+      if(/^(评分标准|评分办法|否决条款|废标条款)\s*([：:]|$)/.test(row)){
+        section=false;
+        continue;
+      }
+      if(section)relevant.push(row);
+      else if(keys.some(k=>row.includes(k))){
+        for(const {quote} of lines(row,'tender')){
+          if(keys.some(k=>quote.includes(k)))fallback.push(quote);
+        }
+      }
+    }
+    const quotes=[...new Set(relevant.length?relevant:fallback)].slice(0,6);
+    return quotes.map(s=>'招文依据　'+s).join('\n')||'【待补充】';
   }
   const keys=String(c.title).match(/[\u4e00-\u9fa5]{2}/g)||[];
   const refs=lines(p.tender||'','tender').filter(r=>keys.some(k=>r.quote.includes(k))).slice(0,6);
@@ -113,7 +164,9 @@ export async function runTask(p:Fields){
     return {text:'投标报价　'+price.toFixed(2)+' 元\n扣除已知成本后　'+(price-Number(p.staff)-Number(p.cost)).toFixed(2)+' 元'};
   }
   if(mode==='文件查重'){
-    const split=(s:string)=>new Set(lines(s,'').map(x=>x.quote.replace(/\s/g,'')).filter(x=>x.length>=8));
+    // Strip only the exact generated OCR preamble. Keep recognized evidence.
+    const body=(s:string)=>s.replace(/^【本地 OCR 证据】共提取 \d+ 张，\d+ 张待核验，\d+ 张未读出。\r?\n\r?\n待核验或未读出的字段应引用位置并核对原图，其余字段只按原文和条款判断。\r?\n\r?\n(?:【待核验清单】\r?\n[\s\S]*?\r?\n\r?\n)?/,'');
+    const split=(s:string)=>new Set(lines(body(s),'').map(x=>x.quote.replace(/\s/g,'')).filter(x=>x.length>=8));
     const original=split(tender),b=split(other),same=[...split(bid)].filter(x=>b.has(x)&&!original.has(x));
     return {text:'已排除招标原文，重复整句共 '+same.length+' 条（八字以上，未比对图片和文件属性）\n'+same.join('\n')};
   }
@@ -131,7 +184,7 @@ export async function runTask(p:Fields){
       const r=await window.yibiao!.review.autoEvaluate({mode:'parse',tender:tender+'\n'+bid,bid:'',findings:[]});
       a.text=r.text;
     }
-    return a;
+    return p.technical?{...a,tenderHash:await hash(tender)}:a;
   }
   if(mode.includes('审')){
     if(!bid.trim())throw Error('请先提供待审文件');
@@ -159,19 +212,16 @@ export async function runTask(p:Fields){
     return {...a,text,items};
   }
   const chapters:Fields[]=p.chapters||String(p.outline||'').split('\n').filter(Boolean).map(title=>({title}));
+  const profile=mode==='商务标'?await profileFor(p.project||0):null;
   const blocks=mode==='商务标'?['# 投标文件格式']:[];
   for(const c of chapters){
     const business=mode==='商务标';
     let body=business&&!p.useAI&&!c.ids?.length?(c.manualText??c.body??''):await writeChapter(p,c);
     if(business&&body&&!c.manual&&!c.manualText){
-      const facts:Fields={'项目名称':p.name,'投标人名称':p.company,'投标人':p.company,'日期':p.signDate};
-      for(const [key,value] of Object.entries(facts)){
-        if(!value)continue;
-        body=body.replace(new RegExp('('+key+'\\s*[:：]\\s*)[_＿]{2,}','g'),(_:string,label:string)=>label+value)
-          .replace(new RegExp('[_＿]{2,}\\s*[（(]'+key+'[）)]','g'),()=>value);
-      }
+      body=fillBidder(body,p,profile?.facts);
     }
-    blocks.push('#'.repeat(Math.min(9,(c.level||1)+(business?1:0)))+' '+(c.number||'')+c.title+(body?'\n'+body:''));
+    const prefix=business||!chapterHeading.test(c.title)?c.number||'':'';
+    blocks.push('#'.repeat(Math.min(9,(c.level||1)+(business?1:0)))+' '+prefix+c.title+(body?'\n'+body:''));
   }
   if(mode==='商务标'&&p.roster)blocks.push('## 已核实团队与证明索引\n'+p.roster);
   return {text:blocks.join(mode==='商务标'?'\n':'\n\n')||question||tender,bidMode:p.bidMode,refs:[]};

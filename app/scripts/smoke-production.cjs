@@ -42,7 +42,11 @@ app.whenReady().then(async () => {
     assert.ok(!image.isEmpty());
     fs.writeFileSync(path.join(root, '.cache', name+'.png'), image.toPNG());
   }
-  const nav = 'nav[aria-label="主导航"]';
+  const nav = '.native-toolbar .tool-switch';
+  async function switchTool(name) {
+    await run(`{ const select=document.querySelector('${nav}'); select.value=${JSON.stringify(name)};select.dispatchEvent(new Event('change',{bubbles:true})); }`);
+    await wait(`document.querySelector('${nav}').value === ${JSON.stringify(name)}`);
+  }
   const button = (scope, label) => `[...document.querySelectorAll(${JSON.stringify(scope + ' button:enabled')})]
     .find(b => b.textContent.trim() === ${JSON.stringify(label)} && b.getClientRects().length)`;
   async function click(scope, label) {
@@ -58,20 +62,21 @@ app.whenReady().then(async () => {
     await wait(`${field}?.value === ${JSON.stringify(text)}`);
   }
 
-  await wait(`document.title.includes('昆仑智投本地版') && !!document.querySelector('#bidTable') && !!window.yibiao?.technical?.read && !!document.querySelector('#root .app-shell')`);
+  await wait(`document.title.includes('昆仑智投本地版') && !!document.querySelector('#bidTable') && !!window.yibiao?.technical?.read && !!document.querySelector('#root .tool-content')`);
   assert.ok(window.webContents.getURL().endsWith('/dist/index.html'));
   await run("desktopDesk.open('原件审核')");
-  await wait("!!document.querySelector('.native-root:not([hidden]) nav')");
-  assert.deepEqual(await run(`[...document.querySelectorAll('${nav} button')].map(b => b.textContent.trim())`),
-    ['商务标装配', '技术标编制', '资信与方案库', '常驻台账', '标书审核', '历史项目', '模型设置']);
-  await wait(`document.querySelector('${nav} [aria-current=page]')?.textContent === '标书审核'
-    && document.querySelector('.review-workspace')?.getBoundingClientRect().height > 300`);
+  await wait("!!document.querySelector('.native-root:not([hidden]) .tool-switch')");
+  assert.equal(await run("document.querySelectorAll('.app-header,.app-tabs,.app-shell').length"), 0);
+  assert.equal(fs.existsSync(path.join(root,'dist','legacy')),false);
+  assert.deepEqual(await run("[...document.querySelectorAll('.tool-switch option')].map(b=>b.value)"),
+    ['商务标','技术方案','原件审核','系统设置','常驻台账','历史项目','原件索引']);
+  await wait("document.querySelector('.tool-switch').value === '原件审核' && document.querySelector('.review-workspace')?.getBoundingClientRect().height > 300");
   for (const label of ['上传投标文件', '上传招标/答疑文件']) {
     await wait(`!!document.querySelector('.review-workspace button[aria-label="${label}"]:enabled')?.getClientRects().length`);
   }
   assert.equal(await run(`document.querySelector('.review-workspace').textContent.includes('PDF 检索与 OCR')`), false);
 
-  assert.equal(await run(`document.querySelectorAll('.app-header .app-profile').length`), 1);
+  assert.equal(await run(`[...document.querySelectorAll('.native-toolbar button')].filter(b=>b.textContent==='投标人资料').length`), 1);
   assert.equal(await run(`!!document.querySelector('#yb-bidder-profile-entry')`), false);
   await wait(`!!document.querySelector('.review-scope input:enabled')`);
   await run(`document.querySelector('.review-scope input').click()`);
@@ -82,7 +87,7 @@ app.whenReady().then(async () => {
   await run(`document.querySelector('.review-library summary').click()`);
   await wait(`!document.querySelector('.review-scope input:checked')`);
   await capture('review-smoke');
-  await click(nav, '技术标编制');
+  await switchTool('技术方案');
   await wait(`!!document.querySelector('.studio-toolbar')`);
   if (await run(`!!document.querySelector('.studio-new')`)) await run(`document.querySelector('.studio-new').click()`);
   const projectName = `园区道路改造工程（${Date.now()}）`;
@@ -175,7 +180,7 @@ app.whenReady().then(async () => {
     contentGenerationSections: { '1': { content: '旧版技术标只读正文' } } };
   const legacyFile = require('../electron/utils/paths.cjs').getProjectTechnicalPlanFilePath(app, id);
   fs.writeFileSync(legacyFile, JSON.stringify(legacy), { flag: 'wx' });
-  await click(nav, '历史项目');
+  await switchTool('历史项目');
   await wait(`!!document.querySelector('.studio-history select option[value="${id}"]')`);
   await run(`(() => {
     const select = document.querySelector('.studio-history select');
@@ -201,7 +206,7 @@ app.whenReady().then(async () => {
     assert.equal(String(url), 'https://models.invalid/v1/models');
     return Response.json({models:['alias','flux-demo','qwen-vl', ...Array.from({length:300},(_,i)=>`base-${i}`)]});
   };
-  await click(nav, '模型设置');
+  await switchTool('系统设置');
   for (const [i, title, first] of [[1,'主','alias'],[3,'生图','flux-demo']]) {
     const scope = `.model-settings fieldset:nth-of-type(${i})`;
     await wait(`!!document.querySelector('${scope} input')`);

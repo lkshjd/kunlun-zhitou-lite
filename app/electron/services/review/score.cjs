@@ -1,4 +1,5 @@
 const fs = require('node:fs/promises');
+const { encodingDamaged } = require('./encoding.cjs');
 const { parseFinding } = require('../reviewFindings.cjs');
 
 const disclaimer = '模拟评分仅供递标前复核参考，非正式评标结果。';
@@ -14,26 +15,53 @@ function scoreItemValid(item) {
   return item.status === 'scored' && within(item.estimatedScore, item.maxScore);
 }
 
-async function readReviewScore(file) {
-  try {
-    const score = JSON.parse((await fs.readFile(file, 'utf8')).replace(/^\uFEFF/u, ''));
-    if (!text(score?.disclaimer) || !text(score.summary) || !Array.isArray(score.disqualifiers) || !score.disqualifiers.every(text) ||
-        !(score.maxScore === null || points(score.maxScore)) ||
-        !(score.totalScore === null || within(score.totalScore, score.maxScore)) ||
-        !Array.isArray(score.items) || !score.items.every(scoreItemValid)) return null;
-    return { disclaimer, disqualifiers: score.disqualifiers, totalScore: score.totalScore, maxScore: score.maxScore,
-      summary: score.summary, items: score.items.map(({ category, name, maxScore, estimatedScore, status, reason, suggestion }) =>
-        ({ category, name, maxScore, estimatedScore, status, reason, suggestion })) };
-  } catch { return null; }
+function parseReviewScore(textResult, strict = false) {
+  let score;
+  try { score = JSON.parse(textResult.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/iu, '$1')); }
+  catch { return null; }
+  if (encodingDamaged(score)) {
+    if (strict) throw new Error('模拟评分存在编码损坏，请重新计算后再导出。');
+    return null;
+  }
+  if (!text(score?.disclaimer) || !text(score.summary) || !Array.isArray(score.disqualifiers) || !score.disqualifiers.every(text) ||
+      !(score.maxScore === null || points(score.maxScore)) ||
+      !(score.totalScore === null || within(score.totalScore, score.maxScore)) ||
+      !Array.isArray(score.items) || !score.items.every(scoreItemValid)) return null;
+  return { disclaimer, disqualifiers: score.disqualifiers, totalScore: score.totalScore, maxScore: score.maxScore,
+    summary: score.summary, items: score.items.map(({ category, name, maxScore, estimatedScore, status, reason, suggestion }) =>
+      ({ category, name, maxScore, estimatedScore, status, reason, suggestion })) };
+}
+
+async function readReviewScore(file, strict = false) {
+  const content = await fs.readFile(file, 'utf8').catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+    return '';
+  });
+  return parseReviewScore(content, strict);
 }
 
 const scoreTotal = score => (score.totalScore ?? '待核实') + ' / ' + (score.maxScore ?? '待核实');
 const scoreCells = item => [item.category, item.name, item.maxScore ?? '待核实',
   item.status === 'pending' ? '待核实' : item.estimatedScore, item.reason, item.suggestion];
 
+function assertReadableFindings(content) {
+  const damaged = new Set();
+  for (const line of content.split(/\r?\n/u)) {
+    if (!line.trim()) continue;
+    let row;
+    try { row = JSON.parse(line.replace(/^\uFEFF/u, '')); } catch { continue; }
+    if (encodingDamaged(row)) damaged.add(row?.req_id);
+    else if (damaged.has(row?.req_id) && parseFinding(line)) damaged.delete(row.req_id);
+  }
+  if (damaged.size) throw new Error('审核结果存在编码损坏，请重新核验以下条款后再评分或导出：' +
+    [...damaged].slice(0, 10).map(id => String(id || '未知').slice(0, 80)).join('、'));
+}
+
 async function loadAcceptedFindings(file, decisions) {
   const latest = new Map();
-  for (const line of (await fs.readFile(file, 'utf8')).split(/\r?\n/u)) {
+  const content = await fs.readFile(file, 'utf8');
+  assertReadableFindings(content);
+  for (const line of content.split(/\r?\n/u)) {
     const row = parseFinding(line);
     if (row) latest.set(row.req_id, row);
   }
@@ -51,4 +79,4 @@ async function loadAcceptedFindings(file, decisions) {
   });
 }
 
-module.exports = { disclaimer, readReviewScore, scoreColumns, scoreTotal, scoreCells, loadAcceptedFindings };
+module.exports = { assertReadableFindings, disclaimer, readReviewScore, parseReviewScore, scoreColumns, scoreTotal, scoreCells, loadAcceptedFindings };

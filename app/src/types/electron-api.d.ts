@@ -174,6 +174,9 @@ export interface DesktopBridge {
   onUpdateProgress(callback: BridgeListener): () => void;
   onUpdateDownloaded(callback: BridgeListener): () => void;
   onUpdateError(callback: BridgeListener): () => void;
+  workbench: {
+    store(op:string,payload?:unknown):Promise<unknown>;
+  };
   docIndex: {
     health(): Promise<IndexHealth>;
     search(options: {keyword:string;type?:string;after?:string;minPages?:number;maxPages?:number;limit?:number}): Promise<IndexedDoc[]>;

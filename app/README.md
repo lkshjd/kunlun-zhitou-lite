@@ -1,6 +1,6 @@
 # 昆仑智投极速版开发工程
 
-Electron 主进程、React/TypeScript 前端和 Vite 构建位于 `app/`。`public/legacy/` 保留仍在使用的发行版页面。目录说明和测试覆盖见 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)。工作区运行时、文档和历史归档见[根目录指南](../README.md)。
+Electron 主进程、React/TypeScript 前端和 Vite 构建位于 `app/`。桌面端从 `src/main.tsx` 启动工作台，本地工具按需加载，共用一个工具栏。目录说明和测试覆盖见 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)。工作区运行时、文档和历史归档见[根目录指南](../README.md)。
 
 ## 本地运行
 
@@ -14,7 +14,13 @@ npm run build:web
 npm run dev
 ```
 
-`npm run dev:web` 启动 Vite 开发服务器。桌面 IPC 通过 Electron 调用。`npm run build:web` 将生产前端和兼容页面写入 `dist/`，界面冒烟和桌面打包都读取这个目录。
+`npm run dev:web` 启动 Vite 开发服务器。桌面 IPC 通过 Electron 调用。`npm run build:web` 将工作台和按需加载的工具写入 `dist/`，界面冒烟和桌面打包都读取这个目录。
+
+## 界面入口
+
+桌面开发和生产构建都从 `index.html` 加载 `src/main.tsx`。`App.tsx` 只挂载一个工作台。`public/desk/` 提供同一窗口内的编标、审标和编辑器交互，依赖工作台桥接。原件审核、原生装配和高级设置在首次打开时加载，工具栏可以切换当前工具或返回工作台。
+
+升级后重新执行 `npm run build:web`，检查 `dist/legacy/` 不再存在。旧的本地草稿和项目数据继续由原迁移逻辑处理。
 
 ## 检查和打包
 

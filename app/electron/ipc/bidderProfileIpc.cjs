@@ -65,12 +65,15 @@ function collectAnalysisText(store) {
 
 function registerBidderProfileIpc(provider) {
   const { app, mainWindow } = provider;
-  let collectorWindow = null;
+  const collectors = new Map();
 
   // 未显式传 projectId 时（例如从渲染层入口按钮打开），回退到当前活动项目
   function resolveProjectId(payload) {
-    const explicit = payload?.projectId;
-    if (explicit) return explicit;
+    if (payload && Object.hasOwn(payload,'projectId')) {
+      const id=payload.projectId;
+      if (id && !provider.projectStore.getProject(id)) throw Error('该项目已移除，请重新选择项目。');
+      return id || null;
+    }
     try {
       return provider.projectStore?.getActiveProjectId?.() || null;
     } catch {
@@ -98,13 +101,16 @@ function registerBidderProfileIpc(provider) {
 
   function openCollector(projectId, options = {}) {
     const { reason = '' } = options;
-    if (collectorWindow && !collectorWindow.isDestroyed()) {
-      collectorWindow.focus();
-      collectorWindow.webContents.send('bidder-profile:refresh', { reason });
+    const existing=collectors.get(projectId);
+    if (existing && !existing.isDestroyed()) {
+      // Do not reload the form while someone is still typing.
+      if (existing.isMinimized()) existing.restore();
+      existing.focus();
       return { success: true, reused: true };
     }
 
-    collectorWindow = new BrowserWindow({
+    const projectName=projectId ? provider.projectStore.getProject(projectId)?.name : '默认工作区';
+    const collectorWindow = new BrowserWindow({
       width: 1020,
       height: 820,
       minWidth: 860,
@@ -122,6 +128,9 @@ function registerBidderProfileIpc(provider) {
       },
     });
 
+    collectors.set(projectId,collectorWindow);
+    collectorWindow.on('page-title-updated',event=>event.preventDefault());
+    collectorWindow.setTitle('投标人资料 · '+projectName);
     collectorWindow.setMenuBarVisibility(false);
     collectorWindow.loadFile(path.join(__dirname, '..', 'bidder', 'collector.html'), {
       query: { projectId: projectId || '' },
@@ -133,14 +142,22 @@ function registerBidderProfileIpc(provider) {
       }
     });
     collectorWindow.on('closed', () => {
-      collectorWindow = null;
+      if (collectors.get(projectId)===collectorWindow) collectors.delete(projectId);
     });
 
     return { success: true, reused: false };
   }
 
   // 供任务层（解析完成后自动提示）复用同一个窗口
-  setBidderProfileOpener(openCollector);
+  setBidderProfileOpener((id,options)=>{
+    // An archived or unbound workbench document can differ from the native
+    // project's last selection. Let the visible page resolve this shortcut.
+    if(!id&&options?.reason==='快捷键打开'&&mainWindow&&!mainWindow.isDestroyed()){
+      mainWindow.webContents.send('bidder-profile:refresh',{reason:'shortcut'});
+      return {success:true};
+    }
+    return openCollector(id || resolveProjectId(),options);
+  });
 
   registerGuarded('bidder-profile:open', (_event, payload) => {
     return openCollector(resolveProjectId(payload), { reason: payload?.reason || '' });
@@ -151,9 +168,13 @@ function registerBidderProfileIpc(provider) {
   });
 
   registerGuarded('bidder-profile:save', (_event, payload) => {
-    const store = getStore(app, resolveProjectId(payload));
+    const projectId=resolveProjectId(payload);
+    const store = getStore(app, projectId);
     const profile = normalizeProfile(payload?.profile);
     const saved = store.saveBidderProfile(profile);
+    if (saved.success && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('bidder-profile:refresh',{projectId,reason:'saved'});
+    }
     return {
       success: saved.success,
       message: saved.message,

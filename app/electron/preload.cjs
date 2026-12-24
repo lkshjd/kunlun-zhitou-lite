@@ -24,6 +24,9 @@ const bridge = {
     ipcRenderer.on('app:update-error', listener);
     return () => ipcRenderer.removeListener('app:update-error', listener);
   },
+  workbench: {
+    store: (op,payload) => ipcRenderer.invoke('workbench:store',op,payload),
+  },
   docIndex: {
     health: () => ipcRenderer.invoke('doc-index:health'),
     search: (options) => ipcRenderer.invoke('doc-index:search', options),

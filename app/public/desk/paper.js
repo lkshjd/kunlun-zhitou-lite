@@ -57,6 +57,65 @@ const Paper=(()=>{
   }
   return dst
  }
+ // The editor displays extra rows only while paginated. Collapse them back
+ // into the original cells before measuring, editing structure or saving.
+ function layoutRows(table,cuts=[]){
+  const selection=getSelection()
+  const focus=selection?.isCollapsed&&table.contains(selection.focusNode)?selection.focusNode:null
+  let saved
+  if(focus){
+   const cell=(focus.nodeType===1?focus:focus.parentElement).closest('td')
+   if(cell){
+    const r=document.createRange();r.selectNodeContents(cell);r.setEnd(focus,selection.focusOffset)
+    let offset=r.toString().length,row=cell.parentElement
+    while(row.dataset.continuation&&row.previousElementSibling){
+     row=row.previousElementSibling;offset+=row.cells[cell.cellIndex].textContent.length
+    }
+    saved={row,column:cell.cellIndex,offset}
+   }
+  }
+  let head
+  for(const row of [...table.rows]){
+   if(!row.dataset.continuation||!head||head.cells.length!==row.cells.length){head=row;continue}
+   for(const cell of row.cells)head.cells[cell.cellIndex].append(...cell.childNodes)
+   row.remove()
+  }
+  const originals=[...table.rows]
+  for(const [i,columns] of cuts){
+   const row=originals[i]
+   if(!row)continue
+   // Work backwards so offsets always refer to the original cell.
+   for(let part=Math.max(...columns.map(a=>a.length))-1;part>=0;part--){
+    const tail=row.cloneNode(false)
+    tail.dataset.continuation='1'
+    for(const [k,cell] of [...row.cells].entries()){
+     const next=cell.cloneNode(false)
+     tail.append(next)
+     let offset=columns[k][part]
+     if(!offset)continue
+     const walk=document.createTreeWalker(cell,NodeFilter.SHOW_TEXT)
+     for(let t=walk.nextNode();t;t=walk.nextNode()){
+      if(offset>t.length){offset-=t.length;continue}
+      const range=document.createRange()
+      range.selectNodeContents(cell);range.setStart(t,offset)
+      next.append(range.extractContents());break
+     }
+    }
+    row.after(tail)
+   }
+  }
+  if(saved){
+   let {row,column,offset}=saved
+   do{
+    const walk=document.createTreeWalker(row.cells[column],NodeFilter.SHOW_TEXT)
+    for(let t=walk.nextNode();t;t=walk.nextNode()){
+     if(offset<=t.length){selection.collapse(t,offset);return}
+     offset-=t.length
+    }
+    row=row.nextElementSibling
+   }while(row?.dataset.continuation)
+  }
+ }
  function blocks(){
   const order=logicalNodes()
   let list=[]
@@ -71,7 +130,9 @@ const Paper=(()=>{
     const img=x.querySelector('img')
     list.push({k:'photo',jpeg:img.src.split(',')[1],caption:img.alt})
    }else if(x.tagName==='TABLE'){
-    list.push({k:'table',rows:Array.from(x.rows,y=>Array.from(y.cells,z=>runs(z))),...(x.gridInfo?{grid:x.gridInfo}:{}),...x.printStyle})
+    const logical=x.querySelector('[data-continuation]')?x.cloneNode(true):x
+    if(logical!==x)layoutRows(logical)
+    list.push({k:'table',rows:Array.from(logical.rows,y=>Array.from(y.cells,z=>runs(z))),...(x.gridInfo?{grid:x.gridInfo}:{}),...x.printStyle})
    }else if(['OL','UL'].includes(x.tagName))Array.from(x.children).forEach(add)
    else{
     let v={k:/^H[1-9]$/.test(x.tagName)?x.tagName.toLowerCase():'p',r:runs(x)}
@@ -156,8 +217,9 @@ const Paper=(()=>{
  }
  function locate(i){
   for(const n of logicalNodes()){
-   const size=n.tagName==='TABLE'?n.rows.length:1
-   if(i<size)return n.tagName==='TABLE'?n.rows[i]:n
+   const rows=n.tagName==='TABLE'?[...n.rows].filter(r=>!r.dataset.continuation):null
+   const size=rows?rows.length:1
+   if(i<size)return rows?rows[i]:n
    i-=size
   }
  }
@@ -405,6 +467,7 @@ const Paper=(()=>{
  }
  async function command(name,value){
   if(locked)return
+  if(['undo','redo'].includes(name)&&pasteUndo(name==='redo'))return
   focus()
   const el=getSelection().anchorNode
   const n=el?.nodeType===1?el:el?.parentNode
@@ -435,7 +498,10 @@ const Paper=(()=>{
    exec('insertHTML','<table><tbody>'+('<tr>'+'<td><br></td>'.repeat(+dim[2])+'</tr>').repeat(+dim[1])+'</tbody></table><p><br></p>')
   }else if(['row','col','rmrow','rmcol'].includes(name)){
    if(!cell){alert('请先点选表格中的单元格');return}
-   const tr=cell.parentNode,table=cell.closest('table'),j=cell.cellIndex
+   const table=cell.closest('table'),j=cell.cellIndex
+   let tr=cell.parentNode
+   while(tr.dataset.continuation&&tr.previousElementSibling)tr=tr.previousElementSibling
+   layoutRows(table)
    if(table.gridInfo&&table.printStyle?.fmt?.form==='plain'&&['row','rmrow'].includes(name)){
     const g=table.gridInfo,f=table.printStyle.fmt,n=tr.rowIndex
     if(name==='row'){
@@ -524,6 +590,80 @@ const Paper=(()=>{
    if(!composing)change()
   }catch(err){report(err.message)}
  }
+ // The clipboard carries only a lookup key. Never deserialize rich content
+ // supplied by another program or paste pagination spacers into the document.
+ const clipType='application/x-kunlun-paper'
+ let localCopy=null,pasteHistory=null
+ function fullSelection(){
+  if(!inside()||getSelection().isCollapsed)return false
+  const r=getSelection().getRangeAt(0)
+  if(!r.intersectsNode(root.firstChild)||!r.intersectsNode(root.lastChild))return false
+  const edge=document.createRange()
+  edge.selectNodeContents(root);edge.setEnd(r.startContainer,r.startOffset)
+  if(edge.toString()||edge.cloneContents().querySelector('img'))return false
+  edge.selectNodeContents(root);edge.setStart(r.endContainer,r.endOffset)
+  return !edge.toString()&&!edge.cloneContents().querySelector('img')
+ }
+ function copyDocument(ev){
+  if(!ev.clipboardData||!fullSelection()||root.querySelector('.proofPicture'))return
+  const rich=serialize(),id=crypto.randomUUID()
+  ev.clipboardData.setData('text/plain',plain(rich))
+  ev.clipboardData.setData(clipType,id)
+  localCopy={id,rich}
+  ev.preventDefault()
+ }
+ function pasteUndo(redo){
+  if(!pasteHistory||pasteHistory.undone!==redo)return false
+  const {before,after}=pasteHistory
+  if(serialize()!==(redo?before:after))return false
+  render(redo?after:before);pasteHistory.undone=!redo;change()
+  return true
+ }
+ function batchPaste(data){
+  if(!inside()||composing||root.querySelector('.proofPicture'))return false
+  const text=data.getData('text/plain')
+  const cached=localCopy&&data.getData(clipType)===localCopy.id
+  if(!cached&&(text.length<1000||!text.includes('\n')))return false
+  if(cached&&!text.includes('\n')&&root.textContent&&!fullSelection())return false
+  const sel=getSelection(),r=sel.getRangeAt(0)
+  const empty=!root.textContent.trim()&&!root.querySelector('table,img,figure')
+  const whole=empty||fullSelection()
+  let block=r.startContainer
+  while(block!==root&&block.parentNode!==root)block=block.parentNode
+  const append=r.collapsed&&block===root&&r.startOffset===root.childNodes.length
+  if(!whole&&!append&&(!r.collapsed||!block.matches?.('p,div')||block===root||block.querySelector('img,table')))return false
+  const before=serialize()
+  if(cached&&whole){
+   render(localCopy.rich)
+   sel.selectAllChildren(root);sel.collapseToEnd()
+  }else{
+   const lines=text.replace(/\r\n?/g,'\n').split('\n')
+   const fragment=document.createDocumentFragment()
+   let last
+   if(!whole&&!append){
+    const tail=document.createRange()
+    tail.selectNodeContents(block);tail.setStart(r.startContainer,r.startOffset)
+    const rest=tail.extractContents()
+    if(!block.textContent)block.replaceChildren()
+    block.append(document.createTextNode(lines.shift()))
+    last=document.createElement('p');last.append(document.createTextNode(lines.pop()||''),rest)
+   }
+   for(const line of lines){
+    const p=document.createElement('p')
+    p.append(line?document.createTextNode(line):document.createElement('br'))
+    fragment.append(p)
+   }
+   if(last)fragment.append(last)
+   const end=fragment.lastChild
+   if(whole){root.replaceChildren(fragment);contents=null}
+   else if(append)root.append(fragment)
+   else block.after(fragment)
+   sel.collapse(end,1)
+  }
+  change()
+  pasteHistory={before,after:serialize(),undone:false}
+  return true
+ }
  function paste(ev){
   ev.preventDefault()
   if(locked)return
@@ -536,6 +676,7 @@ const Paper=(()=>{
    }
   }
   if(files.length)return images(files)
+  if(batchPaste(data))return
   const html=data.getData('text/html')
   if(/<img\b/i.test(html)){
    const tpl=document.createElement('template')
@@ -775,6 +916,7 @@ const Paper=(()=>{
   focus()
   const n=getSelection().anchorNode,t=(n.nodeType===1?n:n.parentElement).closest('table')
   if(!t)return report('请在目标表格内点击')
+  layoutRows(t)
   const cols=t.rows[0].cells.length,f=t.printStyle?.fmt||{}
   const raw=await deskPrompt('各列宽度比例，用逗号分隔',(t.gridInfo?.widths||Array(cols).fill(1)).join(','))
   if(!raw)return
@@ -905,6 +1047,9 @@ const Paper=(()=>{
     }else report('监理大纲单独编制，不在商务标内')
    }
   })
+  // The clipboard token survives switching drafts in this window. Undo history belongs to one draft.
+  pasteHistory=null
+  root.oncopy=copyDocument
   root.onpaste=paste
   root.ondrop=ev=>ev.preventDefault()
   root.oncompositionstart=()=>composing=true
@@ -929,6 +1074,23 @@ const Paper=(()=>{
    change()
   }
   root.onkeydown=ev=>{
+   // Chromium's contenteditable deletion walks and reflows thousands of blocks.
+   // Only replace an entire editable document, with one reversible snapshot.
+   if(!locked&&!composing&&!ev.isComposing&&!ev.defaultPrevented&&ev.cancelable&&
+      !ev.shiftKey&&!ev.altKey&&!ev.ctrlKey&&!ev.metaKey&&(ev.key==='Backspace'||ev.key==='Delete')&&
+      root.childElementCount>=500&&fullSelection()&&!root.querySelector('.proofPicture')){
+    ev.preventDefault()
+    const before=serialize()
+    getSelection().removeAllRanges()
+    render(header+JSON.stringify({k:'p',r:[],pageOptions:sheet}))
+    getSelection().collapse(root.firstChild||root,0)
+    pasteHistory={before,after:serialize(),undone:false}
+    change()
+    return
+   }
+   if(!locked&&(ev.ctrlKey||ev.metaKey)&&!ev.altKey&&/^Key[ZY]$/.test(ev.code)&&pasteUndo(ev.code==='KeyY'||ev.shiftKey)){
+    ev.preventDefault();return
+   }
    if((ev.ctrlKey||ev.metaKey)&&ev.altKey&&/^Digit[0-9]$/.test(ev.code)&&!locked){
     ev.preventDefault();command('formatBlock',ev.code==='Digit0'?'p':'h'+ev.code.at(-1));return
    }
@@ -970,5 +1132,5 @@ const Paper=(()=>{
   if(!fig.nextSibling)fig.insertAdjacentHTML('afterend','<p><br></p>')
   getSelection().collapse(fig.nextSibling,0);change();return true
  }
- return {checkpoint,changed:change,refreshProofs,setupContents,logicalNodes,fromText,mount,insertPhoto,insertTable,readOnly,render,plain,serialize,patch,at:locate,layouts:adorn,insert:t=>command('insertText',t),selection:()=>selected,composing:()=>composing,header}
+ return {layoutRows,checkpoint,changed:change,refreshProofs,setupContents,logicalNodes,fromText,mount,insertPhoto,insertTable,readOnly,render,plain,serialize,patch,at:locate,layouts:adorn,insert:t=>command('insertText',t),selection:()=>selected,composing:()=>composing,header}
 })()

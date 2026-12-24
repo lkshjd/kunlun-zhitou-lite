@@ -80,7 +80,7 @@ test('only full review with findings adds a scoring turn, and recalculation reus
         resumeThread(id, options) { calls.push('resume:' + id); this.cwd = options.workingDirectory; this.id = id; return this; }
         async runStreamed(prompt) {
           const { readFile, writeFile, appendFile } = await import('node:fs/promises');
-          const candidate = prompt.match(/只写 review[/]([.]score-[a-f0-9-]+[.]json)/u)?.[1];
+          const candidate = prompt.includes('本轮只生成模拟评分');
           if (candidate) {
             calls.push({ cwd: this.cwd, prompt });
             if (calls.scoreFailure) return { events: (async function* () { yield { type: 'turn.failed' }; })() };
@@ -91,8 +91,11 @@ test('only full review with findings adds a scoring turn, and recalculation reus
               score.totalScore = 90;
               score.items[0].estimatedScore = 90;
             }
-            await writeFile(this.cwd + '/review/' + candidate, JSON.stringify(score));
-            return { events: (async function* () { yield { type: 'turn.completed' }; })() };
+            if (!prompt.includes('禁止写文件')) throw new Error('scoring must use the final response');
+            return { events: (async function* () {
+              yield { type: 'item.completed', item: { type: 'agent_message', text: JSON.stringify(score) } };
+              yield { type: 'turn.completed' };
+            })() };
           }
           for (const role of ['bid', 'rfp']) {
             const text = await readFile(this.cwd + '/work/' + role + '_text.txt', 'utf8');

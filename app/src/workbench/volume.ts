@@ -54,23 +54,58 @@ export async function buildVolume(p:Fields){
     const {key,toc,inserted,count}=lastPrint;
     return {...common,key,toc,inserted,count};
   }
+  const checkCanceled=()=>{if(p.signal?.aborted)throw Error('已取消送审，正文已保留。')};
   const inserted:(string|number)[][]=[];
-  for(const n of order){
+  // Each html2canvas call clones the document. Capture up to four adjacent
+  // sheets together, without spanning inserts, replacements or page-size changes.
+  const scale=1.7;
+  const width=stack.offsetWidth;
+  for(let i=0;i<order.length;){
+    checkCanceled();
+    const n=order[i];
     if(typeof n!=='number'){
       inserted.push([1,n.name,doc.getPageCount()+1]);
       await insert(doc,n);
+      i++;
       continue;
     }
-    const card=cards[n-1];
-    const canvas=await html2canvas(stack,{x:0,y:card.offsetTop,width:stack.offsetWidth,height:card.offsetHeight,
-      backgroundColor:'#fff',scale:1.7,logging:false,useCORS:false,
+    const first=cards[n-1],height=first.offsetHeight,top=first.offsetTop;
+    let length=1;
+    while(length<4&&order[i+length]===n+length){
+      const next=cards[n+length-1];
+      const span=next.offsetTop+height-top;
+      if(next.offsetHeight!==height||span*scale>8000||span*width*scale*scale>12500000)break;
+      length++;
+    }
+    p.progress?.(n,cards.length);
+    const canvas=await html2canvas(stack,{x:0,y:top,width,height:cards[n+length-2].offsetTop+height-top,
+      backgroundColor:'#fff',scale,logging:false,useCORS:false,
       ignoreElements:el=>el.classList.contains('klVol')||el.classList.contains('native-root')});
-    const bytes=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('正文导出失败')),'image/jpeg',.94));
-    await addImage(doc,new Uint8Array(await bytes.arrayBuffer()),false,stack.offsetWidth===816);
-    canvas.width=canvas.height=0;
+    const sheet=length===1?canvas:document.createElement('canvas');
+    try{
+      if(length>1){sheet.width=canvas.width;sheet.height=Math.floor(height*scale)}
+      for(let j=0;j<length;j++){
+        checkCanceled();
+        if(j)p.progress?.(n+j,cards.length);
+        if(length>1){
+          const y=Math.round((cards[n+j-1].offsetTop-top)*scale);
+          sheet.getContext('2d')!.drawImage(canvas,0,y,sheet.width,sheet.height,0,0,sheet.width,sheet.height);
+        }
+        const bytes=await new Promise<Blob>((resolve,reject)=>sheet.toBlob(b=>b?resolve(b):reject(Error('正文导出失败')),'image/jpeg',.94));
+        checkCanceled();
+        await addImage(doc,new Uint8Array(await bytes.arrayBuffer()),false,width===816);
+      }
+    }finally{
+      sheet.width=sheet.height=0;
+      canvas.width=canvas.height=0;
+    }
+    i+=length;
   }
   const key=crypto.randomUUID();
-  active={key,bytes:await doc.save()};cache.clear();
+  checkCanceled();
+  const bytes=await doc.save();
+  checkCanceled();
+  active={key,bytes};cache.clear();
   const toc=titles.map(h=>[Number(h.tagName.slice(1)),h.innerText,positions[Number(h.dataset.paperPage)||1]]);
   const count=doc.getPageCount();
   lastPrint={signature,key,toc,inserted,count};
@@ -115,7 +150,11 @@ export async function submitReview(p:Fields){
   const embedded=new Map<string,string[]>();
   let coordinates:Record<number,PageText>={};
   let fallback:string[]=[],file:File|undefined;
-  if(p.token||document.querySelector('.printStack #writer')){
+  if(p.textOnly){
+    if(p.token||p.items?.length||!document.querySelector('.printStack #writer'))throw Error('请切换到分页正文或使用 PDF 送审。');
+    const live=await (window as any).flushPages();
+    pages.push(...live.body);
+  }else if(p.token||document.querySelector('.printStack #writer')){
     const v=await buildVolume(p);
     const pdf=await volumeFile({key:v.key},true);
     file=new File([pdf],name,{type:'application/pdf'});
@@ -144,5 +183,5 @@ export async function submitReview(p:Fields){
   const text=pages.map((s,i)=>'【第'+(i+1)+'页】\n'+s).join('\n');
   const version=file?crypto.randomUUID():undefined;
   if(file&&version)await put('files',version,{file,text,snapshot:true,coordinates});
-  return {name:file?name:(p.name||'标书')+'-送审文字',version,text,count:pages.length,fallback,imagePages:pages.filter(s=>s.trim().length<8).length};
+  return {textOnly:!!p.textOnly,name:file?name:(p.name||'标书')+'-送审文字',version,text,count:pages.length,fallback,imagePages:pages.filter(s=>s.trim().length<8).length};
 }

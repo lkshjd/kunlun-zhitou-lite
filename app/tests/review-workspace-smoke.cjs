@@ -124,9 +124,9 @@ async function run() {
     fs.writeFileSync(path.join(output, name + '.png'), frame.toPNG());
   }
   await window.loadFile(path.join(target, 'dist/index.html'));
-  const nav = '[...document.querySelectorAll(".app-tabs button")].find(el=>el.textContent.includes("标书审核"))';
-  await waitFor('Boolean(' + nav + ')');
-  await evaluate(nav + '.click()');
+  await waitFor("!!document.querySelector('#bidTable')");
+  await evaluate("desktopDesk.open('原件审核')");
+  await waitFor("!!document.querySelector('.review-workspace')");
   await click('button[aria-label="上传投标文件"]');
   await waitFor('document.querySelector(".review-preview-pane img")?.alt.includes("投标文件 第 1 页")');
   await click('button[aria-label="上传招标/答疑文件"]');

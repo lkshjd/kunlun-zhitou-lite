@@ -31,6 +31,13 @@ function handle(channel, fn) {
 let tenderImports = 0;
 const dropPaths = ['拖入的澄清.pdf', '拖入的规范.docx'].map(name => path.join(profile, name));
 for (const file of dropPaths) fs.writeFileSync(file, 'drag and drop fixture');
+ipcMain.handle('bidder-profile:load', (_,p) => ({projectId:p.projectId,profile:{facts:{}}}));
+ipcMain.handle('workbench:store', (_,op) => {
+  if(op==='list')return [];
+  if(op==='migrated')return true;
+  if(op==='prefRead'||op==='binding')return undefined;
+  throw Error('Unexpected storage operation '+op);
+});
 ipcMain.handle('studio:runningStatus', () => ({business:[], technical:[]}));
 ipcMain.handle('doc-index:health', () => ({available:false}));
 ipcMain.handle('config:load', () => ({}));
@@ -143,8 +150,7 @@ app.whenReady().then(async()=>{
   await win.loadFile(path.join(root,'dist','index.html'));
   await until(win,"document.title.includes('昆仑智投本地版') && !!document.querySelector('#bidTable') && !!window.yibiao");
   await win.webContents.executeJavaScript("desktopDesk.open('原件审核')");
-  await until(win,"!!document.querySelector('.native-root:not([hidden]) nav')");
-  await win.webContents.executeJavaScript("[...document.querySelectorAll('.native-root nav button')].find(b=>b.textContent==='标书审核').click()");
+  await until(win,"!!document.querySelector('.native-root:not([hidden]) .review-workspace')");
   await until(win,"!!document.querySelector('.review-workspace')");
   await win.webContents.executeJavaScript("document.querySelector('button[aria-label=\"上传投标文件\"]').click()");
   await until(win,"document.querySelector('button[aria-label=\"预览投标文件\"]') && document.querySelector('.review-preview img')");

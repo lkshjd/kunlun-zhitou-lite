@@ -8,7 +8,7 @@ const { runCodexTurn, streamReviewTurn, resolveResources } = require('../codex/c
 const { hasModelKey } = require('../codex/apiKeyPool.cjs');
 const { jobKey, fingerprint, importLegacyResults, prepareWorkspace } = require('./workspaceStore.cjs');
 const { resolveDocuments, resolveDocumentJobId } = require('./documentWorkspace.cjs');
-const { disclaimer, readReviewScore, loadAcceptedFindings } = require('./score.cjs');
+const { assertReadableFindings, disclaimer, parseReviewScore, loadAcceptedFindings } = require('./score.cjs');
 
 const active = new Set();
 const sdkIdleTimeout = 300_000;
@@ -51,21 +51,21 @@ async function generateScore({ workspace, runtimeDir, resources, config, threadI
       decisions ? '只用 review/accepted_findings.json 中已采纳的最新结论。即使数组为空，也不得采用历史线程、旧评分或原始结论中被剔除的结论。编辑过的标题和依据以该文件为准。' :
         '读取 review/findings.jsonl，同一 req_id 只用最新结论。',
       '原件已经审核。只使用线程和现有结论中已经取得的评分规则与证据。禁止打开原件、重新索引、读取全文文字层或调用文档工具。直接完成这一轮，不委派子任务。缺少信息时注明待核实。',
-      '只写 review/' + candidate + '，由应用校验后发布为 review/score.json。不要修改审核结论或其他文件。写入有效 JSON 对象：',
+      '禁止写文件。直接在最终答复中返回一个有效 JSON 对象，由应用校验后保存。不要附加解释。字段如下。',
       JSON.stringify({ disclaimer, disqualifiers: [], totalScore: null, maxScore: null, summary: '整体得分与主要扣分点概述',
         items: [{ category: '商务标', name: '评分项名称', maxScore: null, estimatedScore: null, status: 'pending', reason: '说明依据，注明条款编号（req_id）或原件页码；待核实项说明缺失信息', suggestion: '针对性提分建议' }] }),
       '按招标原件评分细则列出分项，依据充分的项目用 scored。缺少评分标准、报价基准或证据用 pending，estimatedScore 填 null；未知满分填 null。有待核实项或总分无法核实则 totalScore 填 null。不要编造分值。无废标或否决风险则 disqualifiers 为空数组。',
     ].join('\n');
     const turn = await runCodexTurn({ workspace, runtimeDir, resources, config, threadId, signal: turnSignal, prompt }, dependencies);
     turnSignal.throwIfAborted();
-    const score = turn.completed && await readReviewScore(candidatePath);
+    const score = turn.completed && parseReviewScore(turn.text, true);
     if (!score) throw new Error('模拟评分无有效结果。');
     await fs.writeFile(candidatePath, JSON.stringify(score, null, 2) + '\n');
     turnSignal.throwIfAborted();
     await fs.rename(candidatePath, path.join(review, 'score.json'));
     return { score };
-  } catch {
-    const scoreNotice = turnSignal.aborted ? '模拟评分已停止或超时，审核结论已保留。' : '本次未能生成模拟评分，审核结论已保留。';
+  } catch (error) {
+    const scoreNotice = error.message?.includes('编码损坏') ? '评分材料或结果存在编码损坏，未发布新评分，审核结论已保留。' : turnSignal.aborted ? '模拟评分已停止或超时，审核结论已保留。' : '本次未能生成模拟评分，审核结论已保留。';
     progress({ stage: 'score-warning', label: scoreNotice });
     return { scoreNotice };
   } finally {
@@ -187,6 +187,7 @@ async function runReviewAgentJob({ fileService, app, config, tenderId, tenderIds
         '这是全量风险审核。投标 PDF 超过 150 页时，先提取招文红线和评分要点，再按 AGENTS.md 同时派出 3～4 个原生子代理。子代理写分工候选文件，主代理归并并独立复核高危项。既有结论可用作证据线索，同一问题沿用原编号。',
       '扫描和低文字页先按区间用 12～16 页的 sheet 快扫，尾批可不足 12 页。只对疑点或高危废标项切高清单页。',
       !followup && selectedTenders.length && '在本轮正常核验中用现成文字层定位招标评分细则，在审核结论或线程总结中保留核实到的规则、各项满分、适用证据及其出处，供后续直接模拟评分。',
+      '结论必须以 UTF-8 保存。Windows 下优先使用 apply_patch 或 .NET 的 UTF8Encoding(false) 写入。禁止将含中文的代码或数据通过 PowerShell 管道传给 python、node 等外部命令。每次写入后按 UTF-8 回读并核对原文，如出现连续问号或替换字符，修正对应行后才结束。',
       '主 Agent 校验证据。每发现一个有价值的问题，或核实一项核心硬指标，立即向 review/findings.jsonl 追加一行有效 JSON 并换行。完成用户要求后简述发现和实际限制。',
     ].filter(Boolean).join('\n');
     let turn;
@@ -231,6 +232,11 @@ async function runReviewAgentJob({ fileService, app, config, tenderId, tenderIds
       await feed.snapshot();
       return { finding: recheckedFinding, summary: '本条已独立复核。' };
     }
+    const written = await fs.readFile(path.join(review, 'findings.jsonl'), 'utf8').catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return '';
+    });
+    assertReadableFindings(written);
     if (followup) return summary || '补充审核已结束，原有结论已保留。';
     const current = await feed.snapshot();
     const outcome = { incomplete: !current.findings.length || Boolean(current.invalid),

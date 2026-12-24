@@ -16,6 +16,10 @@ const nav=[['工作台','layout-dashboard'],['项目管理','folder-kanban'],['�
 const tools=[['招标解析','提取条款与评分点','file-search'],['技术方案','编排目录与正文','file-pen-line'],['商务标','选配人员和证明','briefcase-business'],['标书审核','核对响应与风险','shield-check']]
 let recordRev=0,projectRev=0,taskRev=0
 let S,page='工作台',project=Number(localStorage.klproject||0),pinMap=JSON.parse(localStorage.klpins||'{}'),cfg={},timer,serial=0,activeDoc={},wizard={},customRole='',recordId=0
+function modelConfigured(){
+ const saved=S?.localModel
+ return !!(saved?.url&&saved.model&&(saved.hasKey||saved.hasPool))
+}
 function pins(){return pinMap[project]||[]}
 function active(){return S.records.find(a=>a.id===project)}
 function toast(t){clearTimeout(timer);if(modal.open){let b=$('modalmsg');if(b)b.innerText=t;return}$('toast').innerText=t;timer=setTimeout(()=>$('toast').innerText='',3200)}
@@ -85,7 +89,7 @@ function browse(k){
  if(page!=='人员与业绩')return go('人员与业绩',{kind:k})
  history.replaceState(null,'','#people-'+k)
  modal.close();libtype=k;page='人员与业绩';shell();window.scrollTo(0,0)
- main.innerHTML=head('人员与业绩','根据档案和证明来源选材。证书状态、期限和项目金额请按原件复核。',btn('已选 '+pins().length+' 项','chosen()','clipboard-list'))+`<div class="tabs">${Object.entries({s:'企业人员',c:'人员证书',p:'项目业绩',q:'企业资质',a:'获奖荣誉',e:'企业档案',t:'标书模板'}).map(([id,t])=>btn(t,"browse('"+id+"')",'',id===k?'on':'')).join('')}</div><div class="box">${searchForm('lookup(0)','',k==='c'?'输入姓名、专业或证书名称':'按名称搜索')}</div><section id="results"></section>`
+ main.innerHTML=head('人员与业绩','根据档案和证明来源选材。证书状态、期限和项目金额请按原件复核。',btn('已选 '+pins().length+' 项','chosen()','clipboard-list')+btn('维护台账','DeskTools.registry()','file-pen-line'))+`<div class="tabs">${Object.entries({s:'企业人员',c:'人员证书',p:'项目业绩',q:'企业资质',a:'获奖荣誉',e:'企业档案',t:'标书模板'}).map(([id,t])=>btn(t,"browse('"+id+"')",'',id===k?'on':'')).join('')}</div><div class="box">${searchForm('lookup(0)','',k==='c'?'输入姓名、专业或证书名称':'按名称搜索')}</div><section id="results"></section>`
  main.querySelector('.head .btn').id='pinTotal';lookup()
 }
 function pin(id,el){
@@ -241,12 +245,13 @@ function fileInfo(data,key){
 function bindFile(id,info={}){
  const target=$(id),button=$(id+'Original')
  if(!target||!button)return
- target.fileInfo=info
+ target.fileInfo=info;target.importFailed=false
  button.hidden=!(info.name&&info.version)
  button.onclick=()=>Original.file(info.name,info.version,target.value)
  if(!button.hidden)$(id+'status').textContent=info.name
  target.oninput=()=>{
   if(target.fileInfo?.version||target.fileInfo?.sourceDoc)$(id+'status').textContent='文字已修改，重新导入可关联原件'
+  if(target.importFailed){target.importFailed=false;$(id+'status').textContent='已改用手动输入的文字'}
   target.fileInfo={};button.hidden=true
   if(id==='tender'&&page==='标书审核'&&wizard.bid?.appendix)wizard.bid={...wizard.bid,appendix:undefined}
   if(['bid','tender','other'].includes(id))delete wizard[id]
@@ -272,7 +277,7 @@ async function uploadFile(el,id){
  if(target!==$(id))return
  if(target.value!==previous){status.innerText='解析期间内容已更改，已保留正在编辑的文字';return}
  target.value=r.text
- if(page==='标书审核')activeDoc.stale=true
+ invalidateReport()
  const info={pics:r.pics,meta:r.meta,name:file.name,version:r.originalVersion}
  if(['bid','tender','other'].includes(id))wizard[id]=info
  if(id==='staffTender'){staleStaff();plan.tender=r.text;if(plan.roles.length)toast('招标原文已替换，请重新提取或核对现有条件')}
@@ -280,7 +285,12 @@ async function uploadFile(el,id){
  if(id==='supp'&&!get('suppName'))$('suppName').value=file.name
  bindFile(id,info)
  status.innerText=file.name+' · '+fmt(r.text.length)+' 字 '+r.notes.join(' ')
- }catch(err){status.innerText=err.message}finally{el.disabled=false;el.value=''}
+ }catch(err){
+  if(target!==$(id)||target.value!==previous)return
+  target.importFailed=true
+  invalidateReport()
+  status.innerText=err.message+(previous?' 已保留原文。':'')+' 请重新导入或手动编辑后再运行。'
+ }finally{el.disabled=false;el.value=''}
 }
 async function editor(mode,opt){
  const doc=opt.doc||{},d=doc.data||{},pid=serial;recordId=doc.id||0;recordRev=doc.rev||0;wizard={...d.files};customRole=opt.role||d.role||''
@@ -295,9 +305,11 @@ async function editor(mode,opt){
  (mode==='标书审核'?'<label>审核范围</label><select id="scope">'+['全本','技术标','商务标'].map((n,i)=>'<option '+(d.scope===['all','technical','business'][i]?'selected':'')+'>'+n+'</option>').join('')+'</select>':'')+
  (dup?'':area(ask?'输入你的问题':'任务要求 / 项目事实','question',d.question??(ask?'':proj.facts??''),ask?'例如：监理规划中的质量控制措施有哪些？':'可补充范围、专业、工期等信息',ask?6:3))+
  (plan?area('章节目录 · 每行一章','outline',d.outline??plan.replaceAll('|','\n'),'章节名称',5):'')
- let action=money?'计算报价':dup?'开始对比':ask?'查询知识库':check?'开始审核':plan?'编制初稿':'开始解析'
+ const review=mode==='标书审核'
+ const modelHint=review&&!modelConfigured()?'未完成模型配置，仅使用本地规则':cfg.model||'需先到系统设置配置'
+ let action=review?'开始本地审核':money?'计算报价':dup?'开始对比':ask?'查询知识库':check?'开始审核':plan?'编制初稿':'开始解析'
  main.innerHTML=head(mode,S.agents[mode]||(dup?'对照目录、正文句、图片指纹和文件属性。':'按同一下浮率计算报价和大写金额。'),btn('成果档案',"go('成果档案')",'folder-open'))+`<div class="double"><div class="box"><div class="between"><h2>任务资料</h2><button class="link" id="picked" onclick="chosen()">已选 ${pins().length} 项</button></div>${fields}
- ${!dup&&!money?`<details><summary>知识检索与角色设置</summary>${field('补充检索关键词','query2',d.query,'默认按任务检索') }${area('模型工作要求','role',customRole||S.agents[mode],'',3)}</details><div class="hint"><label class="chk"><input id="useAI" type="checkbox">启用模型 · ${e(cfg.model||'需先到系统设置配置')}</label>关闭时使用本地检索、规则及原文摘编。</div>`:''}
+ ${!dup&&!money?`<details><summary>知识检索与角色设置</summary>${field('补充检索关键词','query2',d.query,'默认按任务检索') }${area('模型工作要求','role',customRole||S.agents[mode],'',3)}</details><div class="hint"><label class="chk"><input id="useAI" type="checkbox" ${review&&!modelConfigured()?'disabled':''}>启用模型 · ${e(modelHint)}</label>${review?'<span id="auditMode"></span>':'关闭时使用本地检索、规则及原文摘编。'}</div>`:''}
  <div class="actions" style="margin-top:16px">${btn(action,'runTask()','sparkles','primary') }${btn('保存草稿','saveDoc()','save')}</div></div>
  <div class="box"><div class="between"><h2>工作成果</h2>${active()?.shared?tag('保存后项目成员可见','gold'):''}<div class="actions">${link('保存版本','saveDoc()')+(project?link('共同编辑','collaborate()'):'') }${btn('导出 Word','docx()','download','btn compact')}</div></div>
  ${field('文档名称','dn',doc.name||((active()?.name||'')+mode))}<div id="versions"></div>
@@ -316,25 +328,57 @@ async function editor(mode,opt){
  }
  activeDoc=d.result||{};showResult();if(mode==='商务标')showRoster(d.roster||'')
  if(mode==='标书审核'){
-  const info=wizard.bid
-  if(info?.count)$('bidstatus').textContent=info.name+' · '+info.count+' 页'+(info.imagePages?' · '+info.imagePages+' 页文字不足，须看原件':'')+(info.fallback?.length?' · 部分补件位置需复核':'')
-  $('scope').insertAdjacentHTML('afterend','<details class="checkOptions"><summary>Windows 版模型复核项目</summary><button class="btn compact" onclick="desktopDesk.open(\'原件审核\')">原件审核与证据预览</button>'+['废标项','实质性响应','评分点覆盖','错别字','逻辑谬误'].map((v,i)=>{const key=['rejection','substantive','scoring','typo','logic'][i]+'Check';return '<label class="chk"><input type="checkbox" value="'+key+'" '+(!d.checks||d.checks.includes(key)?'checked':'')+'>'+v+'</label>'}).join('')+'<small>需勾选启用模型，将发送项目招文和待审文件文字。关闭时仍执行本地风险审查与评分点覆盖检查。</small></details>')
-  for(const el of main.querySelectorAll('#tender,#bid,#scope,#question,.checkOptions input')){
-   el.addEventListener('input',()=>{activeDoc.stale=true})
+  const submit=main.querySelector('button[onclick="runTask()"]')
+  const describeMode=()=>{
+   const ai=$('useAI').checked
+   submit.innerHTML=I(ai?'sparkles':'shield-check')+(ai?'开始模型复核':'开始本地审核')
+   $('auditMode').textContent=ai?'会向已配置的模型服务发送审核材料，可能产生费用。':'在本机核对导入的原件文字或粘贴正文，不调用外部模型。图片和签章请查看原件。'
   }
+  $('useAI').addEventListener('change',describeMode)
+  describeMode()
+  const info=wizard.bid
+  if(info?.count)$('bidstatus').textContent=(info.textOnly?'仅审核正文文字，不含图像和版式。原件复核请使用 PDF 送审。':'')+info.name+' · '+info.count+' 页'+(info.imagePages?' · '+info.imagePages+' 页文字不足，须看原件':'')+(info.fallback?.length?' · 部分补件位置需复核':'')
+  $('scope').insertAdjacentHTML('afterend','<details class="checkOptions"><summary>模型复核选项（可选）</summary><button class="btn compact" onclick="desktopDesk.open(\'原件审核\')">打开原件模型审核（可能外发）</button>'+['废标项','实质性响应','评分点覆盖','错别字','逻辑谬误'].map((v,i)=>{const key=['rejection','substantive','scoring','typo','logic'][i]+'Check';return '<label class="chk"><input type="checkbox" value="'+key+'" '+(!d.checks||d.checks.includes(key)?'checked':'')+'>'+v+'</label>'}).join('')+'<small>需勾选启用模型，原件复核会使用项目招文和待审原件（含送审 PDF），文字评分会发送相关文字。关闭时仍执行本地风险审查与评分点覆盖检查。</small></details>')
+  $('scope').insertAdjacentHTML('afterend','<div class="actions"><button type="button" class="btn compact" id="deskRules" onclick="DeskTools.editRules()"></button><small>用于原件模型复核</small></div>')
+  DeskTools.rules(d.ruleKeys)
+
   if(d.out&&!activeDoc.stale)reviewSplit()
-  if(activeDoc.stale)toast('已变更送审内容，当前为历史结果，请重新审核')
+  if(d.out&&activeDoc.stale)toast('已变更送审内容，当前为历史结果，请重新审核')
+ }
+ if(isReport())for(const el of main.querySelectorAll('#tender,#bid,#other,#scope,#question,#query2,#role,#useAI,.checkOptions input')){
+  el.addEventListener('input',invalidateReport)
  }
  if(doc.history?.length)$('versions').innerHTML=`<label>版本记录</label><select onchange="openDoc(${doc.id},Number(this.value))"><option value="0">当前版本 · ${doc.stamp}</option>${doc.history.map(a=>`<option value="${a.id}">${a.stamp} · 历史版 ${a.id}</option>`).join('')}</select>`
 }
 function collect(){
- return {mode:page,checks:[...document.querySelectorAll('.checkOptions input:checked')].map(n=>n.value),roster:get('roster'),project,question:get('question'),query:get('query2'),bid:get('bid'),tender:get('tender'),...sourceInfo(),other:get('other'),scope:['all','technical','business'][$('scope')?.selectedIndex||0],role:get('role'),name:active()?.name||get('dn'),outline:get('outline'),limit:get('limit'),rate:get('rate'),staff:get('staff'),cost:get('cost'),pins:pins(),files:{...wizard}}
+ return {mode:page,ruleKeys:page==='标书审核'?DeskTools.selected():[],checks:[...document.querySelectorAll('.checkOptions input:checked')].map(n=>n.value),roster:get('roster'),project,question:get('question'),query:get('query2'),bid:get('bid'),tender:get('tender'),...sourceInfo(),other:get('other'),scope:['all','technical','business'][$('scope')?.selectedIndex||0],role:get('role'),name:active()?.name||get('dn'),outline:get('outline'),limit:get('limit'),rate:get('rate'),staff:get('staff'),cost:get('cost'),pins:pins(),files:{...wizard}}
+}
+function isReport(){return page.includes('审')||page==='文件查重'}
+function repeatHint(){return page==='文件查重'?'请重新对比':'请重新审核'}
+function invalidateReport(){
+ if(!isReport()||activeDoc.stale)return
+ activeDoc.stale=true
+ if(get('out'))showResult()
+}
+function importBlocked(){
+ return ['tender','bid','other'].some(k=>$(k)?.importFailed)
+}
+function reportBlocked(){
+ if(!isReport())return false
+ if(main.querySelector('input[type=file]:disabled')||activeRun!==null){toast('请等待当前任务完成');return true}
+ if(activeDoc.stale||$('draftHint')?.textContent||importBlocked()){
+  toast('当前为历史结果，'+repeatHint());return true
+ }
+ return false
 }
 let activeRun=null
 async function runTask(){
  if(activeRun!==null)return toast('任务正在处理，请勿重复提交。')
  const p=collect(),id=serial,useAI=$('useAI')?.checked
+ const localReview=page==='标书审核'&&!useAI
+ if(page==='标书审核'&&useAI&&!modelConfigured())return toast('模型配置未完成，请关闭模型后使用本地审核')
  if(main.querySelector('input[type=file]:disabled'))return toast('请等待文件解析完成')
+ if(importBlocked())return toast('文件导入失败，请重新导入或手动编辑后再运行')
  if(page==='文件查重'&&(!p.bid||!p.other))return toast('请导入两份文件')
  if(useAI&&!cfg.model)return toast('请先到系统设置配置模型')
  const submit=main.querySelector('button[onclick="runTask()"]')
@@ -342,11 +386,13 @@ async function runTask(){
  if(submit){submit.disabled=true;submit.setAttribute('aria-busy','true')}
  $('busy').innerText=useAI?'模型处理中，请保留此页…':'正在处理资料…';$('busy').hidden=false
  try{
- const result=await api('run',{...p,useAI,cfg:useAI?cfg:{},ma:wizard.bid,mb:wizard.other})
+ const result=localReview?await api('review/local',p):
+  await api('run',{...p,useAI,cfg:useAI?cfg:{},ma:wizard.bid,mb:wizard.other})
  if(id!==serial)return
- if(page==='标书审核'){
+ if(isReport()){
   const cur=collect()
-  if(['tender','bid','question','checks','scope'].some(k=>JSON.stringify(p[k])!==JSON.stringify(cur[k]))||['bid','tender'].some(k=>p.files[k]?.version!==cur.files[k]?.version))return toast('送审内容已更新，请重新审核')
+  if(importBlocked()||useAI!==$('useAI')?.checked||
+    ['tender','bid','other','question','query','role','checks','scope','ruleKeys','files'].some(k=>JSON.stringify(p[k])!==JSON.stringify(cur[k])))return toast('输入已更新，'+repeatHint())
  }
  $('out').value=result.text+(p.roster?'\n\n'+p.roster:'');delete result.text;activeDoc=result
  showResult();if(page==='标书审核')reviewSplit();if(page==='招标解析')Trace.parseView();toast('处理完成，请复核并保存')
@@ -362,7 +408,8 @@ function showResult(){
  if(['招标解析','投标机会'].includes(page)&&get('tender'))$('next').innerHTML+=link('设为项目依据','addToProject()')
  if(['招标解析','商务标','投标机会'].includes(page))$('next').innerHTML+=btn('人员推荐与组队','suggested()','users-round','btn compact')
  if(['技术方案','商务标','监理规划','监理细则','办公写作'].includes(page))$('next').innerHTML+=link('AI 改写与校审','polish()')
- if(get('out')&&page==='标书审核')$('next').innerHTML+=activeDoc.stale?'<strong>上次报告 · 请重新审核</strong>':link('打开原文对照','Trace.review()')
+ if(get('out')&&isReport()&&activeDoc.stale)$('next').innerHTML+='<strong role="status">上次报告 · 输入已变更，'+repeatHint()+'</strong>'
+ else if(get('out')&&page==='标书审核')$('next').innerHTML+=link('打开原文对照','Trace.review()')
  if(get('out')&&page==='招标解析')$('next').innerHTML+=link('打开原文对照','Trace.parseView()')
  if(activeDoc.limits?.length)$('next').innerHTML+=link('选择限价测算','limits()')
 }
@@ -388,8 +435,8 @@ async function saveDoc(){
   if(editor.isConnected)toast('已保存至成果档案')
  }finally{editor.saving=false}
 }
-function docx(){if(!get('out'))return toast('请先生成或填写正文');download('export',{text:get('out'),name:get('dn')},(get('dn')||'工作成果')+'.docx')}
-async function copyOut(){await navigator.clipboard.writeText(get('out'));toast('已复制')}
+function docx(){if(reportBlocked())return;if(!get('out'))return toast('请先生成或填写正文');download('export',{text:get('out'),name:get('dn')},(get('dn')||'工作成果')+'.docx')}
+async function copyOut(){if(reportBlocked())return;await navigator.clipboard.writeText(get('out'));toast('已复制')}
 function routePage(){
  const tab=location.hash.match(/^#people-([scpqate])$/)
  if(tab)return go('人员与业绩',{kind:tab[1]})
@@ -403,7 +450,12 @@ refresh().then(()=>{
  cfg={...S.localModel}
  project=localStorage.klproject==='0'?0:S.current
  return routePage()
-}).catch(err=>main.innerText=err.message)
+}).catch(err=>{
+ main.textContent=err.message
+ const retry=document.createElement('button')
+ retry.className='primary';retry.textContent='重新加载并重试';retry.onclick=()=>location.reload()
+ main.append(document.createElement('br'),retry)
+})
 
 
 function savedInputs(id){
@@ -426,7 +478,7 @@ async function reuseDoc(i,k){
  if(!v)return toast('此文档没有可带入的内容')
  const source=page==='标书审核'&&k==='bid'&&v===a.out&&['商务标','技术方案'].includes(a.mode)&&r.project===project?{sourceDoc:r.id,sourceRev:r.rev}:fileInfo(a,v===a.tender?'tender':v===a.bid?'bid':'out')
  if(['bid','tender','other'].includes(k))wizard[k]=source
- if(page==='标书审核')activeDoc.stale=true
+ invalidateReport()
  if(k==='tender'&&page==='标书审核'&&wizard.bid?.appendix)wizard.bid={...wizard.bid,appendix:undefined}
  $(k).value=v;bindFile(k,source)
  if(k==='staffTender'){staleStaff();plan.tender=v}
@@ -482,14 +534,29 @@ const kinds=['工标规范','企业制度','典型案例','专家问答','项目
 function newResource(){
  popup('新增企业知识',field('资料标题','rn','','请包含文件编号及版本日期')+`<div class="fields"><div><label>分类</label><select id="rc">${opts(kinds,get('rk'))}</select></div><div><label>使用范围</label><select id="rp"><option value="0">企业共享</option>${project?'<option value="'+project+'">仅当前项目</option>':''}</select></div></div>`+fileArea('资料内容','raw'),btn('添加并索引','saveResource()','plus','primary'))
 }
+let savingResource=false
 async function saveResource(){
+ if(savingResource)return
  if($('rawfile').disabled)return toast('请等待资料解析完成')
- await api('add',{name:get('rn'),body:get('raw'),source:$('raw').fileInfo,category:get('rc'),project:Number(get('rp'))});modal.close();go('企业知识库');toast('资料已添加到独立知识库')
+ const raw=$('raw'),button=modal.querySelector('button[onclick="saveResource()"]')
+ savingResource=true
+ if(button)button.disabled=true
+ try{
+  await api('add',{name:get('rn'),body:get('raw'),source:raw.fileInfo,category:get('rc'),project:Number(get('rp'))})
+  if(raw.isConnected&&modal.open){modal.close();go('企业知识库')}
+  toast('资料已添加到独立知识库')
+ }catch(error){toast(error.message)}finally{savingResource=false;if(button)button.disabled=false}
 }
-async function listResources(){
- const el=$('results'),id=++serial,items=await api('resources',{q:get('query'),category:get('rk')==='全部分类'?'':get('rk'),project})
+async function listResources(retry=false){
+ const el=$('results'),id=++serial
+ el.innerHTML='<div class="loading">正在检索资料…</div>'
+ let result
+ try{result=await api('knowledge/list',{q:get('query'),category:get('rk')==='全部分类'?'':get('rk'),project,retry})}
+ catch(error){if(el.isConnected&&id===serial)el.innerHTML=empty(error.message)+btn('重新连接','listResources(true)','refresh-cw');return}
+ const {items,offline}=result
  if(!el.isConnected||id!==serial)return
- el.innerHTML=items.map(row).join('')||empty('尚无匹配的增量资料，可导入项目文件或前往知识管家检索原库。')
+ const notice=offline?'<div class="hint between" role="status">企业知识库离线。暂时仅显示原件索引和常驻台账，分类筛选不生效。'+btn('重新连接','listResources(true)','refresh-cw','btn')+'</div>':''
+ el.innerHTML=notice+(items.map(row).join('')||empty(offline?'没有可用的本机记录。':'尚无匹配的增量资料，可导入项目文件或前往知识管家检索原库。'))
 }
 async function operations(){
  main.innerHTML=head('企业经营','查看证照台账、到期线索及业绩数据完整度。')+'<div class="loading">正在计算</div>'
@@ -557,7 +624,8 @@ async function closeTeam(){
  else if(!current&&docId&&$('out'))await openDoc(docId)
 }
 async function collaborate(){await saveDoc();teamOpen(project,recordId)}
-window.desktopDesk.refresh=async()=>{await refresh();if(!studio&&!$('out'))routePage()}
+window.desktopDesk.bidderProject=()=>S?(studio?.project??project):undefined
+window.desktopDesk.refresh=async()=>{await refresh();if(studio&&!commercial())await DeskTools.syncHint(studio,true);if(!studio&&!$('out'))routePage()}
 
 function localTools(){
  const names=['原件审核','系统设置','常驻台账','历史项目','原件索引','任务控制台','投标人资料']
@@ -565,8 +633,10 @@ function localTools(){
  popup('本地工具',names.map(n=>btn(n,"modal.close();desktopDesk.open("+str(n)+",project)",'chevron-right','line')).join(''))
 }
 
+window.layoutPaperRows=(table,cuts)=>Paper.layoutRows(table,cuts)
 window.PaperNodes=()=>Paper.logicalNodes()
 window.flushPages=()=>LivePages.flush()
 window.editorBlocks=value=>Paper.fromText(value)
+window.editorPlain=value=>Paper.plain(value)
 
 window.editorPlain=value=>Paper.plain(value)

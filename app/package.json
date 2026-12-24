@@ -16,6 +16,7 @@
     "verify": "node scripts/verify-requires.cjs",
     "check": "npm run check:syntax && npm run verify",
     "smoke": "electron scripts/smoke.cjs",
+    "test:workbench": "npm run build:web && node scripts/smoke-desk.mjs --storage && node scripts/smoke-desk.mjs --native && node scripts/smoke-desk.mjs --technical && node scripts/smoke-desk.mjs --review && node scripts/smoke-desk.mjs --local-files && node scripts/smoke-desk.mjs --mvp && node scripts/smoke-desk.mjs && node scripts/smoke-desk.mjs --performance",
     "smoke:desk": "npm run build:web && node scripts/smoke-desk.mjs",
     "perf:desk": "npm run build:web && node scripts/smoke-desk.mjs --performance",
     "smoke:ocr": "node scripts/verify-ocr.cjs",

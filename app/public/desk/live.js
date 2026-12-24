@@ -120,6 +120,10 @@ const LivePages=(()=>{
     t.style.removeProperty('--tableSpace')
    }
    const nodes=Paper.logicalNodes()
+   nodes.forEach((node,i)=>{
+    if(node.nodeType===1)node.toggleAttribute('data-empty-tail',i>=data.emptyTail)
+    if(node.tagName==='TABLE'&&(data.rowCuts?.[i]||node.querySelector('[data-continuation]')))Paper.layoutRows(node,data.rowCuts?.[i])
+   })
    const pageSettings=nodes.find(n=>n.dataset?.sheet)?.dataset.sheet
    const size={...JSON.parse(pageSettings||'{}'),...JSON.parse(root.dataset.pageOptions||'{}')}
    const sheetHeight=size.size==='Letter'?1056:1123

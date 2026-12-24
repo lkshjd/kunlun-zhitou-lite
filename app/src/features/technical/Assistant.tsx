@@ -24,6 +24,8 @@ interface Props {
   send: (prompt: string, quote?: Quote) => Promise<TechnicalResult>;
   selectChapter: (id: string) => void;
   undo: () => Promise<void>;
+  reference?: (source: Source, strength: Chapter['strength']) => Promise<void>;
+  workbench?: boolean;
   runTool: (action: 'image' | 'search', prompt: string) => Promise<TechnicalResult>;
   insert: (kind: 'image' | 'text', value: string) => Promise<void>;
 }
@@ -47,7 +49,8 @@ export interface AssistantHandle {
 }
 
 export function technicalDisplayText(message: string) {
-  return message.replace(/codex/giu, '智能引擎');
+  if(message.includes('请在设置中配置主模型'))return '智能协作者需要主模型。请在模型设置中填写服务地址、模型和密钥。也可以返回工作台，在技术标编写中关闭模型，使用本地摘编。';
+  return message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/u,'').replace(/codex/giu, '智能引擎');
 }
 
 function StepList({ steps }: { steps: TechnicalStep[] }) {
@@ -68,8 +71,9 @@ export default forwardRef<AssistantHandle, Props>(function Assistant(props, ref)
   const [input, setInput] = useState('');
   const [quote, setQuote] = useState<Quote>();
   const [notice, setNotice] = useState('');
-  const [tool, setTool] = useState<'diagram' | 'search'>('search');
+  const [tool, setTool] = useState<'diagram' | 'search' | 'image'>('search');
   const [toolInput, setToolInput] = useState('');
+  const [strength,setStrength]=useState<Chapter['strength']>('moderate');
   const [toolResult, setToolResult] = useState<TechnicalResult>();
   const locked = disabled || pending;
   const last = rows.at(-1);
@@ -166,7 +170,7 @@ export default forwardRef<AssistantHandle, Props>(function Assistant(props, ref)
     }
     void action(async () => {
       setToolResult(undefined);
-      setToolResult(await props.runTool('search',text));
+      setToolResult(await props.runTool(tool,text));
     });
   }
   function insert(kind: 'image' | 'text', value: string) {
@@ -186,7 +190,7 @@ export default forwardRef<AssistantHandle, Props>(function Assistant(props, ref)
         onChange={event => props.onPreferences({...preferences,tableDensity:event.target.value as keyof typeof densities})}>
         {Object.entries(densities).map(([key,value]) => <option key={key} value={key}>{value}</option>)}
       </select></label>
-      <label>目标页数<input type="number" min={1} max={5000} step={1} inputMode="numeric"
+      <label>目标页数<input type="number" min={1} max={props.workbench?4000:5000} step={1} inputMode="numeric"
         placeholder="自动(默认200)" disabled={locked}
         value={preferences?.targetPages ?? ''}
         onChange={event => {
@@ -241,19 +245,27 @@ export default forwardRef<AssistantHandle, Props>(function Assistant(props, ref)
     </form>
     <details className="ta-extras"><summary>资料与配图工具</summary>
       <div className="ta-tool-tabs" role="group" aria-label="资料与配图工具">
-        <button type="button" disabled={locked} aria-pressed={tool === 'search'} onClick={() => { setTool('search'); setToolInput(''); setToolResult(undefined); }}><MagnifyingGlassIcon />企业库搜方案</button>
+        <button type="button" disabled={locked} aria-pressed={tool === 'search'} onClick={() => { setTool('search'); setToolInput(''); setToolResult(undefined); }}><MagnifyingGlassIcon />{props.workbench?'检索历史方案':'企业库搜方案'}</button>
         <button type="button" disabled={locked} aria-pressed={tool === 'diagram'} onClick={() => { setTool('diagram'); setToolInput(''); setToolResult(undefined); }}><ImageIcon />工程配图</button>
+        {props.workbench&&<button type="button" disabled={locked} aria-pressed={tool==='image'} onClick={()=>{setTool('image');setToolInput('');setToolResult(undefined)}}><ImageIcon/>AI 配图</button>}
       </div>
       <form onSubmit={event => { event.preventDefault(); toolRun(); }}>
-        <input aria-label={tool === 'search' ? '方案关键词' : '工程配图要求'} placeholder={tool === 'search' ? '输入方案关键词' : '例如：绘制材料进场验收流程图'}
+        <input aria-label={tool === 'search' ? '方案关键词' : tool==='image'?'AI 配图要求':'工程配图要求'} placeholder={tool === 'search' ? '输入方案关键词' : tool==='image'?'输入配图内容，将调用配置的图像模型':'例如：绘制材料进场验收流程图'}
           maxLength={tool === 'search' ? 128 : 2000} value={toolInput} disabled={locked}
           onChange={event => setToolInput(event.target.value)} />
-        <button type="submit" disabled={locked || !toolInput.trim() || (tool === 'diagram' && (!chapter || chapter.mode === 'manual'))}>
-          {tool === 'search' ? '搜索' : '绘制并插入'}</button>
+        <button type="submit" disabled={locked || !toolInput.trim() || (tool === 'image' && !canInsert) || (tool === 'diagram' && (!chapter || chapter.mode === 'manual'))}>
+          {tool === 'search' ? '搜索' : tool==='image'?'生成预览':'绘制并插入'}</button>
       </form>
+      {toolResult?.image&&<div className="desk-picture"><img alt="AI 配图预览" src={toolResult.image}/>
+        <button type="button" disabled={locked||!canInsert} onClick={()=>insert('image',toolResult.image!)}>插入当前章</button></div>}
+      {props.reference&&!!toolResult?.sources?.length&&<label>引用程度 <select aria-label="引用程度" disabled={locked} value={strength}
+        onChange={e=>setStrength(e.target.value as Chapter['strength'])}><option value="exact">原样引用</option>
+        <option value="moderate">适度改写</option><option value="light">轻度参考</option></select></label>}
       {toolResult?.sources?.length === 0 && <p className="ta-muted">没有匹配的历史方案。</p>}
       {toolResult?.sources?.map((source: Source) => <details className="ta-source" key={source.docId}><summary>{source.label}</summary>
         <p>{source.text}</p><button type="button" disabled={locked || !canInsert || !source.text.trim()} onClick={() => insert('text',source.text)}>插入当前章</button>
+        {props.reference&&<button type="button" disabled={locked||!canInsert||chapter?.mode==='manual'||!source.text.trim()}
+          onClick={()=>void action(async()=>{await props.reference!(source,strength);setNotice('已设为本章参考，重新编写本章时生效。')})}>设为本章参考</button>}
       </details>)}
     </details>
   </aside>;

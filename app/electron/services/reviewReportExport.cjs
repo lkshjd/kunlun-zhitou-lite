@@ -2,7 +2,7 @@ const { randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { parseFinding } = require('./reviewFindings.cjs');
-const { readReviewScore, scoreColumns, scoreTotal, scoreCells } = require('./review/score.cjs');
+const { assertReadableFindings, readReviewScore, scoreColumns, scoreTotal, scoreCells } = require('./review/score.cjs');
 
 const title = '标书合规审阅报告';
 const labels = { fail: '不符合', not_found: '未找到证据', needs_human_review: '待人工复核', pass: '核验通过' };
@@ -47,7 +47,8 @@ function actionGroups(risks) {
 
 async function loadReport(source, date = new Date(), decisions) {
   const [findingText, score] = await Promise.all([fs.readFile(path.join(source.folder, 'findings.jsonl'), 'utf8'),
-    readReviewScore(path.join(source.folder, 'score.json'))]);
+    readReviewScore(path.join(source.folder, 'score.json'), true)]);
+  assertReadableFindings(findingText);
   const latest = new Map();
   for (const line of findingText.split(/\r?\n/u)) {
     const row = parseFinding(line);

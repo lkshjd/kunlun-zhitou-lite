@@ -11,6 +11,7 @@ files:
   - electron/**/*
   - review-harness/**/*
   - dist/**/*
+  - '!dist/legacy/**/*'
   - assets/**/*
   - requirements-studio.txt
   - index.html

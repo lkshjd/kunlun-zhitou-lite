@@ -58,7 +58,7 @@ app/
 
 `app/resources/` 的五个条目分别连接到 `runtime/resources/` 的同名目录。复制或移动后按[根目录指南](../README.md#重建共享运行时联接点)重建。开发与冒烟读取工程资源目录，打包按 `electron-builder.yml` 的 `extraResources` 复制资源。
 
-`dist/` 由 `npm run build:web` 生成，界面冒烟和桌面打包之前需准备该目录。
+`dist/` 由 `npm run build:web` 生成，界面冒烟前需先构建。运行 `npm run pack` 或 `npm run dist` 时会自动重新构建前端，清除上次构建的旧文件。
 
 ## 前端迁移范围
 
